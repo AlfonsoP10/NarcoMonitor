@@ -1,0 +1,21 @@
+# Android Studio
+.gradle/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
+local.properties
+
+# Compilaciones
+build/
+**/build/
+*.apk
+*.aab
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Archivos sensibles
+*.jks
+*.keystore
+.env
