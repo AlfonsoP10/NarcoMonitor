@@ -1,5 +1,4 @@
-
-package com.example.narcomonitor
+package mx.edu.uptex.narcomonitor
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
