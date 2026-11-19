@@ -1,7 +1,10 @@
-package mx.edu.uptex.narcomonitor
+
+package mx.edu.uptex.narcomonitor.camera
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -9,16 +12,8 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
+import mx.edu.uptex.narcomonitor.detection.EstadoOcular
 import kotlin.math.hypot
-
-data class EstadoOcular(
-    val rostroDetectado: Boolean = false,
-    val earIzquierdo: Float = 0f,
-    val earDerecho: Float = 0f
-) {
-    val earPromedio: Float
-        get() = (earIzquierdo + earDerecho) / 2f
-}
 
 class FaceAnalyzer(
     context: Context,
@@ -50,7 +45,7 @@ class FaceAnalyzer(
             // CameraX entrega fotogramas RGBA.
             val bitmap = image.toBitmap()
 
-            val matrix = android.graphics.Matrix().apply {
+            val matrix = Matrix().apply {
                 postRotate(
                     image.imageInfo.rotationDegrees.toFloat()
                 )
@@ -72,12 +67,14 @@ class FaceAnalyzer(
             onResultado(calcularEstado(resultado))
 
         } catch (e: Exception) {
-            android.util.Log.e(
+            Log.e(
                 "NarcoMonitor",
                 "Error al analizar rostro",
                 e
             )
+
             onResultado(EstadoOcular())
+
         } finally {
             image.close()
         }
@@ -92,6 +89,7 @@ class FaceAnalyzer(
             ?: return EstadoOcular()
 
         fun ear(indices: IntArray): Float {
+
             fun distancia(a: Int, b: Int): Float {
                 val p1 = rostro[indices[a]]
                 val p2 = rostro[indices[b]]

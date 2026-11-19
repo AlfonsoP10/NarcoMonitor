@@ -62,5 +62,8 @@ dependencies {
 
     implementation("com.google.mediapipe:tasks-vision:0.10.21")
 
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+
+
 
 }

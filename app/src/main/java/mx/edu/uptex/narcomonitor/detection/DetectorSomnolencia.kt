@@ -1,4 +1,6 @@
-package mx.edu.uptex.narcomonitor
+package mx.edu.uptex.narcomonitor.detection
+
+import mx.edu.uptex.narcomonitor.detection.EstadoOcular
 
 import android.os.SystemClock
 

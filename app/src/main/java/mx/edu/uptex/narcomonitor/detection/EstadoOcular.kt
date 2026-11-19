@@ -1,0 +1,11 @@
+
+package mx.edu.uptex.narcomonitor.detection
+
+data class EstadoOcular(
+    val rostroDetectado: Boolean = false,
+    val earIzquierdo: Float = 0f,
+    val earDerecho: Float = 0f
+) {
+    val earPromedio: Float
+        get() = (earIzquierdo + earDerecho) / 2f
+}
