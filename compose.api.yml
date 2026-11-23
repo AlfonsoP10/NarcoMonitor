@@ -1,0 +1,15 @@
+services:
+  api:
+    build: ./backend
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?required}
+      PGUSER: narco_api
+      PGPASSWORD: ${API_DB_PASSWORD:?required}
+      PORT: 3000
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
