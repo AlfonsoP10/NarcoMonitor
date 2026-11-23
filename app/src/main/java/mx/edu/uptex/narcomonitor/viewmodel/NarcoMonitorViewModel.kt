@@ -13,9 +13,13 @@ import mx.edu.uptex.narcomonitor.data.local.entity.EventoEntity
 import mx.edu.uptex.narcomonitor.data.repository.EventoRepository
 import mx.edu.uptex.narcomonitor.detection.*
 import java.util.UUID
+import mx.edu.uptex.narcomonitor.preferences.PreferenciasMonitor
 
 class NarcoMonitorViewModel(application: Application) : AndroidViewModel(application) {
-    private val detector = DetectorSomnolencia()
+    private val preferencias = PreferenciasMonitor(application)
+    private val detector = DetectorSomnolencia().apply {
+        preferencias.cargarCalibracion()?.let { restaurarCalibracion(it.first, it.second) }
+    }
     private val repository = EventoRepository(NarcoMonitorDatabase.obtenerInstancia(application).eventoDao())
     val historialEventos = repository.eventos
     val cantidadEventosGuardados = repository.cantidadEventos
@@ -36,13 +40,13 @@ class NarcoMonitorViewModel(application: Application) : AndroidViewModel(applica
         private set
     var estadoOcular by mutableStateOf(EstadoOcular())
         private set
-    var estadoSomnolencia by mutableStateOf(EstadoSomnolencia())
+    var estadoSomnolencia by mutableStateOf(detector.estado)
         private set
-    var sonidoHabilitado by mutableStateOf(true)
+    var sonidoHabilitado by mutableStateOf(preferencias.cargarSonido())
         private set
-    var vibracionHabilitada by mutableStateOf(true)
+    var vibracionHabilitada by mutableStateOf(preferencias.cargarVibracion())
         private set
-    fun establecerVibracionHabilitada(habilitada: Boolean) { vibracionHabilitada = habilitada }
+    fun establecerVibracionHabilitada(habilitada: Boolean) { vibracionHabilitada = habilitada; preferencias.guardarVibracion(habilitada) }
     var muestrasCalibracion by mutableStateOf<List<Float>>(emptyList())
         private set
     var tipoCalibracion by mutableStateOf<String?>(null)
@@ -77,7 +81,7 @@ class NarcoMonitorViewModel(application: Application) : AndroidViewModel(applica
         finalizarEvento("MONITOREO_DETENIDO", true)
         monitoreando=false; estadoOcular=EstadoOcular(); cancelarCalibracion(); detector.detener(); estadoSomnolencia=detector.estado
     }
-    fun establecerSonidoHabilitado(habilitado: Boolean) { sonidoHabilitado=habilitado }
+    fun establecerSonidoHabilitado(habilitado: Boolean) { sonidoHabilitado=habilitado; preferencias.guardarSonido(habilitado) }
     fun iniciarCalibracionAbiertos() = iniciarCalibracion("abiertos")
     fun iniciarCalibracionCerrados() = iniciarCalibracion("cerrados")
     private fun iniciarCalibracion(tipo: String) {
@@ -87,7 +91,7 @@ class NarcoMonitorViewModel(application: Application) : AndroidViewModel(applica
     }
     fun cancelarCalibracion() { tipoCalibracion=null; muestrasCalibracion=emptyList() }
     fun reiniciarCalibracionYContador() {
-        finalizarEvento("REINICIO_CALIBRACION", true); detector.reiniciarTodo(); estadoSomnolencia=detector.estado; cancelarCalibracion()
+        finalizarEvento("REINICIO_CALIBRACION", true); detector.reiniciarTodo(); preferencias.guardarCalibracion(null); estadoSomnolencia=detector.estado; cancelarCalibracion()
     }
     fun procesarEstadoOcular(nuevoEstado: EstadoOcular) {
         if (!monitoreando) return
@@ -101,6 +105,7 @@ class NarcoMonitorViewModel(application: Application) : AndroidViewModel(applica
             if (muestras.size >= 30) {
                 val ordenadas=muestras.sorted(); val referencia=(ordenadas[14]+ordenadas[15])/2f
                 if (tipo=="abiertos") detector.calibrarAbierto(referencia) else detector.calibrarCerrado(referencia)
+                preferencias.guardarCalibracion(detector.referenciasCalibracion())
                 cancelarCalibracion(); estadoSomnolencia=detector.estado
             }
         } else {

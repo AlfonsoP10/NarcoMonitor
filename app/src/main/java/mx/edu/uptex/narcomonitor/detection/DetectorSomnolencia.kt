@@ -17,6 +17,16 @@ class DetectorSomnolencia(private val duracionAlertaMs: Long = 2000L) {
         private set
     fun calibrarAbierto(ear: Float) { if (ear.isFinite() && ear > 0f) { abierto = ear; actualizar() } }
     fun calibrarCerrado(ear: Float) { if (ear.isFinite() && ear > 0f) { cerrado = ear; actualizar() } }
+    fun referenciasCalibracion(): Pair<Float, Float>? {
+        val a = abierto ?: return null
+        val c = cerrado ?: return null
+        return if (estado.calibrado) Pair(a, c) else null
+    }
+    fun restaurarCalibracion(a: Float, c: Float): Boolean {
+        if (!a.isFinite() || !c.isFinite() || c <= 0f || a <= c + 0.03f) return false
+        abierto = a; cerrado = c; actualizar()
+        return estado.calibrado
+    }
     private fun actualizar() {
         detener()
         val a = abierto; val c = cerrado
