@@ -8,6 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -32,6 +35,20 @@ fun NarcoMonitorScreen() {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val viewModel: NarcoMonitorViewModel = viewModel()
+    var mostrarHistorial by rememberSaveable { mutableStateOf(false) }
+    var mostrarEstadisticas by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = mostrarHistorial || mostrarEstadisticas) {
+        mostrarHistorial = false
+        mostrarEstadisticas = false
+    }
+    if (mostrarEstadisticas) {
+        EstadisticasScreen(viewModel, onVolver = { mostrarEstadisticas = false })
+        return
+    }
+    if (mostrarHistorial) {
+        HistorialScreen(viewModel = viewModel, onVolver = { mostrarHistorial = false })
+        return
+    }
     val monitoreando = viewModel.monitoreando
     val estadoOcular = viewModel.estadoOcular
     val estadoSomnolencia = viewModel.estadoSomnolencia
@@ -59,6 +76,22 @@ fun NarcoMonitorScreen() {
             fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
 
+        Button(onClick = {
+            viewModel.detenerMonitoreo()
+            mostrarHistorial = true
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("Ver historial")
+        }
+        Button(onClick = {
+            viewModel.detenerMonitoreo()
+            mostrarEstadisticas = true
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("Ver estadísticas")
+        }
+        viewModel.errorAlmacenamiento?.let {
+            Text("Error de almacenamiento: $it", color = Color(0xFFFFB4AB))
+        }
+        Spacer(Modifier.height(16.dp))
         EstadoSistemaCard(
             monitoreando = monitoreando, permisoConcedido = permisoConcedido,
             eventos = estadoSomnolencia.eventosRegistrados,
@@ -95,6 +128,6 @@ fun NarcoMonitorScreen() {
         Spacer(Modifier.height(12.dp))
         AlertaCard(monitoreando, tipoCalibracion, estadoOcular, estadoSomnolencia)
         Spacer(Modifier.height(20.dp))
-        Text("Prototipo universitario v0.8 (componentes)", color = Color.Gray, fontSize = 12.sp)
+        Text("Prototipo universitario v0.11 (estadísticas)", color = Color.Gray, fontSize = 12.sp)
     }
 }
