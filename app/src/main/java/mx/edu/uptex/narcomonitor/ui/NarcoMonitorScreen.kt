@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.edu.uptex.narcomonitor.alerts.AlarmaSonora
+import mx.edu.uptex.narcomonitor.alerts.AlarmaVibracion
+import mx.edu.uptex.narcomonitor.alerts.obtenerVibrador
 import mx.edu.uptex.narcomonitor.ui.components.*
 import mx.edu.uptex.narcomonitor.viewmodel.NarcoMonitorViewModel
 
@@ -54,6 +56,11 @@ fun NarcoMonitorScreen() {
     val estadoSomnolencia = viewModel.estadoSomnolencia
     val tipoCalibracion = viewModel.tipoCalibracion
     val sonidoHabilitado = viewModel.sonidoHabilitado
+    val vibradorDisponible = remember(context) { obtenerVibrador(context)?.hasVibrator() == true }
+    AlarmaVibracion(
+        activa = monitoreando && permisoConcedido && estadoSomnolencia.alertaActiva,
+        habilitada = viewModel.vibracionHabilitada && vibradorDisponible
+    )
 
     AlarmaSonora(
         activa = monitoreando && permisoConcedido && estadoSomnolencia.alertaActiva,
@@ -126,8 +133,15 @@ fun NarcoMonitorScreen() {
             Switch(checked = sonidoHabilitado, onCheckedChange = viewModel::establecerSonidoHabilitado)
         }
         Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (vibradorDisponible) "Alerta por vibración" else "Vibración no disponible", color = Color.White, modifier = Modifier.weight(1f))
+            Switch(checked = viewModel.vibracionHabilitada && vibradorDisponible,
+                enabled = vibradorDisponible, onCheckedChange = viewModel::establecerVibracionHabilitada)
+        }
+        Spacer(Modifier.height(12.dp))
         AlertaCard(monitoreando, tipoCalibracion, estadoOcular, estadoSomnolencia)
         Spacer(Modifier.height(20.dp))
-        Text("Prototipo universitario v0.12 (exportación CSV)", color = Color.Gray, fontSize = 12.sp)
+        Text("Prototipo universitario v0.14 (alertas por vibración)", color = Color.Gray, fontSize = 12.sp)
     }
 }

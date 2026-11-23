@@ -40,6 +40,9 @@ class NarcoMonitorViewModel(application: Application) : AndroidViewModel(applica
         private set
     var sonidoHabilitado by mutableStateOf(true)
         private set
+    var vibracionHabilitada by mutableStateOf(true)
+        private set
+    fun establecerVibracionHabilitada(habilitada: Boolean) { vibracionHabilitada = habilitada }
     var muestrasCalibracion by mutableStateOf<List<Float>>(emptyList())
         private set
     var tipoCalibracion by mutableStateOf<String?>(null)
