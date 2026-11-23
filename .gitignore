@@ -13,3 +13,17 @@
 .externalNativeBuild
 .cxx
 local.properties
+# NarcoMonitor - Entorno web y seguridad
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Respaldos de base de datos
+*.dump
+*.backup
