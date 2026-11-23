@@ -1,11 +1,12 @@
 import express from 'express';
 import helmet from 'helmet';
+import { installAuth } from './auth.js';
 import { pool } from './db.js';
 const app = express();
 app.use(helmet());
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
-app.get('/api/health', (_, res) => res.json({ servicio: 'NarcoMonitor', version: '0.3.0', estado: 'OK' }));
+app.get('/api/health', (_, res) => res.json({ servicio: 'NarcoMonitor', version: '0.4.0', estado: 'OK' }));
 app.get('/api/health/db', async (_, res) => {
   try {
     const { rows } = await pool.query('SELECT count(*)::int AS roles FROM public.roles');
@@ -15,6 +16,7 @@ app.get('/api/health/db', async (_, res) => {
     res.status(503).json({ estado: 'ERROR', baseDatos: 'NO_DISPONIBLE' });
   }
 });
+installAuth(app);
 app.use((_, res) => res.status(404).json({ error: 'RUTA_NO_ENCONTRADA' }));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
