@@ -4,7 +4,7 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-11-19T01:29:12.957663700Z">
+        <DropdownSelection timestamp="2026-11-19T15:56:50.081418Z">
           <Target type="DEFAULT_BOOT">
             <handle>
               <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\alfon\.android\avd\NarcoMonitor_API_30_x86.avd" />
