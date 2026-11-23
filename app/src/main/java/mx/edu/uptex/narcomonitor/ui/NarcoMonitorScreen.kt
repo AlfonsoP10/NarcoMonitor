@@ -128,6 +128,6 @@ fun NarcoMonitorScreen() {
         Spacer(Modifier.height(12.dp))
         AlertaCard(monitoreando, tipoCalibracion, estadoOcular, estadoSomnolencia)
         Spacer(Modifier.height(20.dp))
-        Text("Prototipo universitario v0.11 (estadísticas)", color = Color.Gray, fontSize = 12.sp)
+        Text("Prototipo universitario v0.12 (exportación CSV)", color = Color.Gray, fontSize = 12.sp)
     }
 }

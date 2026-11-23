@@ -16,11 +16,44 @@ import mx.edu.uptex.narcomonitor.data.local.entity.EventoEntity
 import mx.edu.uptex.narcomonitor.ui.components.EventoHistorialCard
 import mx.edu.uptex.narcomonitor.viewmodel.NarcoMonitorViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import mx.edu.uptex.narcomonitor.export.ExportadorCsv
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
     var eventos by remember { mutableStateOf<List<EventoEntity>?>(null) }
     var errorConsulta by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var exportando by remember { mutableStateOf(false) }
+    var mensajeExportacion by remember { mutableStateOf<String?>(null) }
+    val crearArchivo = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri == null) {
+            exportando = false
+            mensajeExportacion = "Exportación cancelada."
+        } else {
+            val copia = eventos.orEmpty().toList()
+            scope.launch {
+                try {
+                    ExportadorCsv.exportar(context, uri, copia)
+                    mensajeExportacion = "CSV guardado: ${copia.size} eventos."
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    mensajeExportacion = "No se pudo exportar. El archivo podría estar incompleto."
+                } finally {
+                    exportando = false
+                }
+            }
+        }
+    }
     LaunchedEffect(viewModel) {
         try {
             viewModel.historialEventos.collect { eventos = it }
@@ -32,7 +65,7 @@ fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF101827))
         .padding(20.dp)) {
-        Button(onClick = onVolver) { Text("Volver al monitoreo") }
+        Button(onClick = onVolver, enabled = !exportando) { Text("Volver al monitoreo") }
         Spacer(Modifier.height(16.dp))
         Text("Historial de eventos", color = Color.White, fontSize = 26.sp,
             fontWeight = FontWeight.Bold)
@@ -41,6 +74,22 @@ fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
         viewModel.errorAlmacenamiento?.let {
             Text("Error de almacenamiento: $it", color = Color(0xFFFFB4AB))
         }
+        Button(
+            enabled = !exportando && !eventos.isNullOrEmpty() && errorConsulta == null,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                exportando = true
+                mensajeExportacion = null
+                val fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+                try {
+                    crearArchivo.launch("NarcoMonitor_$fecha.csv")
+                } catch (e: Exception) {
+                    exportando = false
+                    mensajeExportacion = "No se pudo abrir el selector de archivos."
+                }
+            }
+        ) { Text(if (exportando) "Exportando..." else "Exportar CSV") }
+        mensajeExportacion?.let { Text(it, color = Color.White) }
         val lista = eventos
         when {
             errorConsulta != null -> Text(errorConsulta.orEmpty(), color = Color(0xFFFFB4AB))
