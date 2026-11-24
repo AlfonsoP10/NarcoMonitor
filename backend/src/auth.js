@@ -10,7 +10,7 @@ const limit = rateLimit({windowMs: 15*60*1000, limit: 20, standardHeaders: true,
 const email = x => typeof x === 'string' && x.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
 const pass = x => typeof x === 'string' && x.length >= 12 && Buffer.byteLength(x,'utf8') <= 72;
 const uuid = x => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
-async function auth(req,res,next) {
+export async function auth(req,res,next) {
  let claims;
  try { const m = /^Bearer ([^ ]+)$/.exec(req.get('authorization') || ''); if(!m) throw Error(); claims=jwt.verify(m[1],secret,{algorithms:['HS256'],issuer:'narcomonitor',audience:'narcomonitor-client'}); if(typeof claims.sub !== 'string' || !uuid(claims.sub)) throw Error(); }
  catch { return res.status(401).json({error:'TOKEN_INVALIDO'}); }
