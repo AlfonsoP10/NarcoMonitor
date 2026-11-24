@@ -4,9 +4,21 @@ import { installAuth } from './auth.js';
 import { pool } from './db.js';
 const app = express();
 app.use(helmet());
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  const allowed = ['http://localhost:8080', 'http://127.0.0.1:8080'];
+  res.vary('Origin');
+  if (allowed.includes(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+  }
+  next();
+});
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
-app.get('/api/health', (_, res) => res.json({ servicio: 'NarcoMonitor', version: '0.4.0', estado: 'OK' }));
+app.get('/api/health', (_, res) => res.json({ servicio: 'NarcoMonitor', version: '0.5.5', estado: 'OK' }));
 app.get('/api/health/db', async (_, res) => {
   try {
     const { rows } = await pool.query('SELECT count(*)::int AS roles FROM public.roles');
