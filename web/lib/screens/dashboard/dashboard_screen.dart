@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../admin/users_screen.dart';
+import '../history/history_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -97,6 +98,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Widget content;
     if (selected == 'Gestión de usuarios' && admin) {
       content = UsersScreen(
+        token: widget.token,
+        onUnauthorized: widget.onLogout,
+      );
+    } else if (selected == 'Historial de eventos') {
+      content = HistoryScreen(
         token: widget.token,
         onUnauthorized: widget.onLogout,
       );
