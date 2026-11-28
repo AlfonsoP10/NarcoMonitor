@@ -6,18 +6,18 @@ class BrandPanel extends StatelessWidget {
   const BrandPanel({super.key});
   @override
   Widget build(BuildContext context) => Container(
-    color: AppTheme.navy,
+    color: Theme.of(context).colorScheme.surface,
     padding: const EdgeInsets.all(32),
-    child: const Column(
+    child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.remove_red_eye_outlined, color: Color(0xFF5EEAD4), size: 76),
+        Icon(Icons.remove_red_eye_outlined, color: Theme.of(context).colorScheme.primary, size: 76),
         SizedBox(height: 20),
         Text(
-          'NarcoMonitor',
+          'NarcoAlert IoT',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
             fontSize: 32,
             fontWeight: FontWeight.bold,
           ),
@@ -26,13 +26,13 @@ class BrandPanel extends StatelessWidget {
         Text(
           'Monitoreo de somnolencia',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white, fontSize: 20),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 20),
         ),
         SizedBox(height: 16),
         Text(
           'Prototipo universitario de apoyo al monitoreo ocular. No es una herramienta de diagnóstico médico.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 14),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
         ),
       ],
     ),

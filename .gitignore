@@ -26,4 +26,19 @@ npm-debug.log*
 
 # Respaldos de base de datos
 *.dump
-*.backup
+*.backup*.bak
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+
+# Respaldos temporales
+*.bak
+backend/Dockerfile.bak
+compose.api.yml.bak

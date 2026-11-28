@@ -1,5 +1,7 @@
 package mx.edu.uptex.narcomonitor.ui.components
 
+import mx.edu.uptex.narcomonitor.ui.theme.*
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,9 +21,9 @@ import java.util.Locale
 fun EventoHistorialCard(evento: EventoEntity) {
     val fecha = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
     val colorEstado = when (evento.estado) {
-        "FINALIZADO" -> Color(0xFF4ADE80)
-        "INTERRUMPIDO" -> Color(0xFFFBBF24)
-        else -> Color(0xFF93C5FD)
+        "FINALIZADO" -> ExitoNarco
+        "INTERRUMPIDO" -> AvisoNarco
+        else -> IdentidadNarco
     }
     val motivo = when (evento.motivoFinalizacion) {
         "OJOS_ABIERTOS" -> "Ojos abiertos según el umbral"
@@ -34,17 +36,17 @@ fun EventoHistorialCard(evento: EventoEntity) {
         else -> evento.motivoFinalizacion ?: "Sin finalización registrada"
     }
     Card(modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+        colors = CardDefaults.cardColors(containerColor = SuperficieNarco)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Inicio: ${fecha.format(Date(evento.fechaHoraInicio))}", color = Color.LightGray)
-            evento.fechaHoraFin?.let { Text("Fin: ${fecha.format(Date(it))}", color = Color.LightGray) }
+            Text("Inicio: ${fecha.format(Date(evento.fechaHoraInicio))}", color = SecundarioNarco)
+            evento.fechaHoraFin?.let { Text("Fin: ${fecha.format(Date(it))}", color = SecundarioNarco) }
             val segundos = String.format(Locale.getDefault(), "%.2f", evento.duracionMs / 1000.0)
-            Text("$segundos s", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            if (evento.estado != "FINALIZADO") Text("Duración registrada, no necesariamente total", color = Color.LightGray, fontSize = 12.sp)
-            Text("EAR mínimo: ${String.format(Locale.getDefault(), "%.3f", evento.earMinimo)}", color = Color.White)
-            Text("Umbral EAR: ${String.format(Locale.getDefault(), "%.3f", evento.umbralEar)}", color = Color.White)
+            Text("$segundos s", color = TextoNarco, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            if (evento.estado != "FINALIZADO") Text("Duración registrada, no necesariamente total", color = SecundarioNarco, fontSize = 12.sp)
+            Text("EAR mínimo: ${String.format(Locale.getDefault(), "%.3f", evento.earMinimo)}", color = TextoNarco)
+            Text("Umbral EAR: ${String.format(Locale.getDefault(), "%.3f", evento.umbralEar)}", color = TextoNarco)
             Text(evento.estado, color = colorEstado, fontWeight = FontWeight.Bold)
-            Text(motivo, color = Color.LightGray)
+            Text(motivo, color = SecundarioNarco)
         }
     }
 }

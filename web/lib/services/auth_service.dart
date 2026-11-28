@@ -4,14 +4,18 @@ import 'package:http/http.dart' as http;
 
 class AuthFailure implements Exception {
   final String message;
-  const AuthFailure(this.message);
+  final int? statusCode;
+  const AuthFailure(this.message, {this.statusCode});
+  bool get rejected => statusCode == 401 || statusCode == 403;
 }
 
 class AuthService {
-  static const base = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://localhost:3000',
-  );
+  static String get base {
+    final origin = Uri.base;
+    return origin.scheme == 'http' || origin.scheme == 'https'
+        ? origin.origin
+        : '';
+  }
   Future<Map<String, dynamic>> request(
     String path, {
     Map<String, String>? body,
@@ -27,9 +31,15 @@ class AuthService {
                 ? http.get(uri, headers: headers)
                 : http.post(uri, headers: headers, body: jsonEncode(body)))
             .timeout(const Duration(seconds: 15));
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    Map<String, dynamic>? data;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) data = decoded;
+    } on FormatException {
+      // HTTP status remains authoritative even for non-JSON errors.
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AuthFailure(switch (data['error']) {
+      throw AuthFailure(switch (data?['error']) {
         'CORREO_REGISTRADO' => 'Este correo ya está registrado.',
         'CREDENCIALES_INVALIDAS' =>
           'Credenciales incorrectas o cuenta no disponible.',
@@ -38,7 +48,10 @@ class AuthService {
         'TOKEN_INVALIDO' || 'CUENTA_NO_DISPONIBLE' =>
           'Sesión no disponible. Inicia sesión nuevamente.',
         _ => 'No se pudo completar la solicitud.',
-      });
+      }, statusCode: response.statusCode);
+    }
+    if (data == null) {
+      throw const AuthFailure('Respuesta inválida del servidor.');
     }
     return data;
   }

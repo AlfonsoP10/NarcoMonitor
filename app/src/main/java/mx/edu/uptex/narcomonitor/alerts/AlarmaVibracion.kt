@@ -30,13 +30,13 @@ fun AlarmaVibracion(activa: Boolean, habilitada: Boolean) {
                 vibrador.vibrate(VibrationEffect.createWaveform(longArrayOf(0L, 350L, 550L), 0))
                 iniciada = true
             } catch (e: SecurityException) {
-                Log.e("NarcoMonitor", "Permiso VIBRATE no disponible", e)
+                Log.e("NarcoMonitor", "Permiso VIBRATE no disponible")
             }
         }
         onDispose {
             if (iniciada) {
                 try { vibrador?.cancel() } catch (e: SecurityException) {
-                    Log.e("NarcoMonitor", "No se pudo cancelar vibración", e)
+                    Log.e("NarcoMonitor", "No se pudo cancelar vibración")
                 }
             }
         }

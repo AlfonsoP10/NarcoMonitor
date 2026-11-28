@@ -21,7 +21,8 @@ import mx.edu.uptex.narcomonitor.detection.EstadoOcular
 
 @Composable
 fun CameraPreview(
-    onEstadoOcular: (EstadoOcular) -> Unit
+    onEstadoOcular: (EstadoOcular) -> Unit,
+    onError: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -132,12 +133,11 @@ fun CameraPreview(
 
                     android.util.Log.e(
                         "NarcoMonitor",
-                        "Error al iniciar CameraX",
-                        e
+                        "Error al iniciar CameraX"
                     )
 
                     errorCamara =
-                        "Error de camara: ${e.message}"
+                        "No se pudo iniciar la cámara."
                 }
             }
 
@@ -160,6 +160,10 @@ fun CameraPreview(
         }
     }
 
+    val callbackError by rememberUpdatedState(onError)
+    LaunchedEffect(errorCamara) {
+        if (errorCamara != null) callbackError()
+    }
     if (errorCamara != null) {
 
         Text(

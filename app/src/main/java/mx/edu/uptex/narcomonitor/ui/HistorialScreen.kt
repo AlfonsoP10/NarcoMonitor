@@ -1,5 +1,7 @@
 package mx.edu.uptex.narcomonitor.ui
 
+import mx.edu.uptex.narcomonitor.ui.theme.*
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,20 +23,26 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import mx.edu.uptex.narcomonitor.export.ExportadorCsv
+import mx.edu.uptex.narcomonitor.data.session.SessionManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 @Composable
 fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
-    var eventos by remember { mutableStateOf<List<EventoEntity>?>(null) }
-    var errorConsulta by remember { mutableStateOf<String?>(null) }
+    var eventos by remember(viewModel) { mutableStateOf<List<EventoEntity>?>(null) }
+    var errorConsulta by remember(viewModel) { mutableStateOf<String?>(null) }
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var exportando by remember { mutableStateOf(false) }
     var mensajeExportacion by remember { mutableStateOf<String?>(null) }
+    var tokenExportacion by remember(viewModel) { mutableStateOf<String?>(null) }
     val crearArchivo = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
+        val token = tokenExportacion
+        tokenExportacion = null
         if (uri == null) {
             exportando = false
             mensajeExportacion = "Exportación cancelada."
@@ -42,7 +50,7 @@ fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
             val copia = eventos.orEmpty().toList()
             scope.launch {
                 try {
-                    ExportadorCsv.exportar(context, uri, copia)
+                    ExportadorCsv.exportar(context, uri, copia, requireNotNull(token), viewModel.propietarioHistorial)
                     mensajeExportacion = "CSV guardado: ${copia.size} eventos."
                 } catch (e: CancellationException) {
                     throw e
@@ -63,16 +71,16 @@ fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
             errorConsulta = "No se pudo consultar el historial."
         }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF101827))
+    Column(Modifier.fillMaxSize().background(FondoNarco)
         .padding(20.dp)) {
         Button(onClick = onVolver, enabled = !exportando) { Text("Volver al monitoreo") }
         Spacer(Modifier.height(16.dp))
-        Text("Historial de eventos", color = Color.White, fontSize = 26.sp,
+        Text("Historial de eventos", color = TextoNarco, fontSize = 26.sp,
             fontWeight = FontWeight.Bold)
-        Text("Registros de cierres oculares prolongados", color = Color.LightGray)
+        Text("Registros de cierres oculares prolongados", color = SecundarioNarco)
         Spacer(Modifier.height(16.dp))
         viewModel.errorAlmacenamiento?.let {
-            Text("Error de almacenamiento: $it", color = Color(0xFFFFB4AB))
+            Text("Error de almacenamiento: $it", color = ErrorTextoNarco)
         }
         Button(
             enabled = !exportando && !eventos.isNullOrEmpty() && errorConsulta == null,
@@ -80,23 +88,34 @@ fun HistorialScreen(viewModel: NarcoMonitorViewModel, onVolver: () -> Unit) {
             onClick = {
                 exportando = true
                 mensajeExportacion = null
-                val fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                try {
-                    crearArchivo.launch("NarcoMonitor_$fecha.csv")
-                } catch (e: Exception) {
-                    exportando = false
-                    mensajeExportacion = "No se pudo abrir el selector de archivos."
+                scope.launch {
+                    try {
+                        tokenExportacion = withContext(Dispatchers.IO) {
+                            val sesion = requireNotNull(SessionManager(context).obtenerSesionGuardada())
+                            check(sesion.usuario?.get("id")?.asString == viewModel.propietarioHistorial)
+                            sesion.token
+                        }
+                        val fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+                        crearArchivo.launch("NarcoMonitor_$fecha.csv")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        tokenExportacion = null
+                        exportando = false
+                        mensajeExportacion = "No se pudo iniciar la exportación."
+                    }
                 }
             }
         ) { Text(if (exportando) "Exportando..." else "Exportar CSV") }
-        mensajeExportacion?.let { Text(it, color = Color.White) }
+        Text("El CSV contiene datos personales sin cifrar. Guárdalo en un lugar privado.", color = SecundarioNarco)
+        mensajeExportacion?.let { Text(it, color = TextoNarco) }
         val lista = eventos
         when {
-            errorConsulta != null -> Text(errorConsulta.orEmpty(), color = Color(0xFFFFB4AB))
-            lista == null -> Text("Cargando historial...", color = Color.White)
-            lista.isEmpty() -> Text("Todavía no hay eventos guardados.", color = Color.LightGray)
+            errorConsulta != null -> Text(errorConsulta.orEmpty(), color = ErrorTextoNarco)
+            lista == null -> Text("Cargando historial...", color = TextoNarco)
+            lista.isEmpty() -> Text("Todavía no hay eventos guardados.", color = SecundarioNarco)
             else -> {
-                Text("Eventos almacenados: ${lista.size}", color = Color.White,
+                Text("Eventos almacenados: ${lista.size}", color = TextoNarco,
                     fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),

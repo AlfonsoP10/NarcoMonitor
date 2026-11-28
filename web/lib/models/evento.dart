@@ -1,10 +1,12 @@
+import '../utils/zona_horaria.dart';
+
 class Evento {
   Evento.fromJson(Map<String, dynamic> j)
     : id = j['id'] as String,
-      inicio = DateTime.parse(j['fecha_inicio'] as String).toLocal(),
+      inicio = ZonaHoraria.desdeIso(j['fecha_inicio'] as String),
       fin = j['fecha_fin'] == null
           ? null
-          : DateTime.parse(j['fecha_fin'] as String).toLocal(),
+          : ZonaHoraria.desdeIso(j['fecha_fin'] as String),
       duracion = num.parse(j['duracion_ms'].toString()),
       ear = num.parse(j['ear_minimo'].toString()),
       umbral = num.parse(j['umbral_ear'].toString()),

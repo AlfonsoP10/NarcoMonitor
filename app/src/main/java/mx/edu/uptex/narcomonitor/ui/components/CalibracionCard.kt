@@ -1,5 +1,7 @@
 package mx.edu.uptex.narcomonitor.ui.components
 
+import mx.edu.uptex.narcomonitor.ui.theme.*
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -20,14 +22,14 @@ fun CalibracionCard(
     onCalibrarAbiertos: () -> Unit, onCalibrarCerrados: () -> Unit,
     onCancelar: () -> Unit, onReiniciar: () -> Unit
 ) {
-    val verde = Color(0xFF4ADE80)
+    val verde = ExitoNarco
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+        colors = CardDefaults.cardColors(containerColor = SuperficieNarco)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Calibracion personalizada", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Calibracion personalizada", color = TextoNarco, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Text(if (estado.calibrado) "Calibracion completada" else "Calibracion pendiente: mide ojos abiertos y cerrados",
-                color = if (estado.calibrado) verde else Color.LightGray)
+                color = if (estado.calibrado) verde else SecundarioNarco)
             Spacer(Modifier.height(8.dp))
             val habilitado = monitoreando && permisoConcedido && tipoCalibracion == null
             Button(onClick = onCalibrarAbiertos, enabled = habilitado, modifier = Modifier.fillMaxWidth()) {
@@ -37,7 +39,7 @@ fun CalibracionCard(
                 Text("Calibrar ojos cerrados")
             }
             if (tipoCalibracion != null) {
-                Text("Calibrando $tipoCalibracion: $cantidadMuestras/30 muestras", color = Color.Yellow)
+                Text("Calibrando $tipoCalibracion: $cantidadMuestras/30 muestras", color = AvisoNarco)
                 TextButton(onClick = onCancelar) { Text("Cancelar calibracion") }
             }
             if (estado.calibrado) Text("Umbral EAR: %.3f".format(estado.umbralEAR), color = verde)

@@ -1,8 +1,10 @@
+import '../../widgets/narco_components.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/evento.dart';
 import '../../services/eventos_service.dart';
+import '../../utils/zona_horaria.dart';
 import '../../widgets/evento_detalle_dialog.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -11,21 +13,26 @@ class HistoryScreen extends StatefulWidget {
     required this.token,
     required this.onUnauthorized,
   });
+
   final String token;
   final VoidCallback onUnauthorized;
+
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
   final service = EventosService();
+
   List<Evento> eventos = [];
   int total = 0, offset = 0;
   bool busy = true;
   String? error;
   String estado = 'Todos';
   DateTime? desde, hasta;
+
   final fmt = DateFormat('dd/MM/yyyy');
+
   @override
   void initState() {
     super.initState();
@@ -40,18 +47,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
       total = 0;
       offset = pagina;
     });
+
     try {
+      final inicio = desde;
       final fin = hasta;
+
       final result = await service.listar(
         widget.token,
         offset: pagina,
         estado: estado == 'Todos' ? null : estado,
-        desde: desde,
-        hasta: fin == null ? null : DateTime(fin.year, fin.month, fin.day + 1),
+        desde: inicio == null
+            ? null
+            : ZonaHoraria.inicioDiaUtc(inicio),
+        hasta: fin == null
+            ? null
+            : ZonaHoraria.finDiaExclusivoUtc(fin),
       );
+
       if (!mounted) {
         return;
       }
+
       setState(() {
         eventos = result.eventos;
         total = result.total;
@@ -75,21 +91,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> elegir(bool inicio) async {
+    final ahora = ZonaHoraria.ahora();
+
+    final hoyMexico = DateTime(
+      ahora.year,
+      ahora.month,
+      ahora.day,
+    );
+
     final fecha = await showDatePicker(
       context: context,
-      initialDate: (inicio ? desde : hasta) ?? DateTime.now(),
+      initialDate: (inicio ? desde : hasta) ?? hoyMexico,
+      currentDate: hoyMexico,
       firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      lastDate: DateTime(2100, 12, 31),
     );
+
     if (!mounted || fecha == null) {
       return;
     }
+
     setState(() {
       if (inicio) {
         desde = fecha;
       } else {
         hasta = fecha;
       }
+
       if (desde != null && hasta != null && desde!.isAfter(hasta!)) {
         if (inicio) {
           hasta = fecha;
@@ -98,16 +126,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
         }
       }
     });
+
     await load();
   }
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(16),
     children: [
-      Text('Mis eventos', style: Theme.of(context).textTheme.headlineSmall),
+      const SectionHeader(title: 'Mis eventos'),
       const Text(
-        'Registros de monitoreo ocular de tu cuenta. No constituyen un diagnóstico médico.',
+        'Registros de monitoreo ocular de tu cuenta. '
+        'No constituyen un diagnóstico médico.',
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Zona horaria: America/Mexico_City. '
+        'El día final se incluye completo.',
       ),
       const SizedBox(height: 16),
       Wrap(
@@ -134,7 +169,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
               'FINALIZADO',
               'EN_CURSO',
               'INTERRUMPIDO',
-            ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+            ].map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s),
+            )).toList(),
             onChanged: busy
                 ? null
                 : (s) {
@@ -158,18 +196,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: const Text('Limpiar filtros'),
           ),
           TextButton.icon(
-            onPressed: busy ? null : () => load(pagina: offset),
+            onPressed: busy
+                ? null
+                : () => load(pagina: offset),
             icon: const Icon(Icons.refresh),
             label: const Text('Actualizar'),
           ),
         ],
       ),
       const SizedBox(height: 16),
-      if (busy) const LinearProgressIndicator(),
+      if (busy) const LoadingState(label: 'Consultando registros…'),
       if (error != null)
         Text(
           error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+          ),
         ),
       if (!busy && error == null) ...[
         Text('Eventos encontrados: $total'),
@@ -190,10 +232,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   SizedBox(
                     width: 160,
                     child: Text(
-                      DateFormat('dd/MM/yyyy HH:mm:ss').format(e.inicio),
+                      DateFormat('dd/MM/yyyy HH:mm:ss').format(
+                        ZonaHoraria.convertir(e.inicio),
+                      ),
                     ),
                   ),
-                  Text('${(e.duracion / 1000).toStringAsFixed(2)} s'),
+                  Text(
+                    '${(e.duracion / 1000).toStringAsFixed(2)} s',
+                  ),
                   Text('EAR: ${e.ear.toStringAsFixed(3)}'),
                   Chip(
                     label: Text(e.estado),
@@ -218,7 +264,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             OutlinedButton(
-              onPressed: offset > 0 ? () => load(pagina: offset - 10) : null,
+              onPressed: offset > 0
+                  ? () => load(pagina: offset - 10)
+                  : null,
               child: const Text('Anterior'),
             ),
             Text(

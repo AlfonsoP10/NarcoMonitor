@@ -1,9 +1,18 @@
+
 package mx.edu.uptex.narcomonitor.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "eventos")
+@Entity(
+    tableName = "eventos",
+    indices = [
+        Index(value = ["usuarioId", "fechaHoraInicio"]),
+        Index(value = ["usuarioId", "sincronizado"])
+    ]
+)
 data class EventoEntity(
 
     @PrimaryKey
@@ -23,5 +32,15 @@ data class EventoEntity(
 
     val estado: String = "EN_CURSO",
 
-    val motivoFinalizacion: String? = null
+    val motivoFinalizacion: String? = null,
+
+    // Propietario del evento
+    val usuarioId: String? = null,
+
+    // Estado de sincronización con el servidor
+    @ColumnInfo(defaultValue = "0")
+    val sincronizado: Boolean = false,
+
+    // Fecha de confirmación de sincronización
+    val fechaSincronizacion: Long? = null
 )

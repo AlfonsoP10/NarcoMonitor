@@ -1,9 +1,18 @@
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val productionApiUrl = providers.gradleProperty("narcoApiUrl").orElse("").get()
+require(productionApiUrl.isEmpty() || runCatching {
+    val uri = URI(productionApiUrl)
+    uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
+        uri.rawQuery == null && uri.rawFragment == null &&
+        uri.path == "/" && productionApiUrl.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/"))
+}.getOrDefault(false)) { "narcoApiUrl debe ser una URL HTTPS de origen terminada en /" }
 
 android {
     namespace = "mx.edu.uptex.narcomonitor"
@@ -18,12 +27,18 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "API_BASE_URL", "\"$productionApiUrl\"")
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:3000/\"")
+        }
+
         release {
             optimization {
                 enable = true
@@ -34,7 +49,21 @@ android {
                 )
             }
         }
+
+        create("securityTest") {
+
+            initWith(getByName("debug"))
+
+            applicationIdSuffix = ".securitytest"
+            versionNameSuffix = "-securitytest"
+
+            matchingFallbacks += listOf("debug")
+
+            isDebuggable = true
+        }
     }
+
+    testBuildType = "securityTest"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -43,6 +72,17 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("debug")) {
+        it.hostTests[
+            com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE
+        ]?.enable = true
     }
 }
 
@@ -81,6 +121,18 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // Seguridad - Cifrado de base de datos local
+    implementation("net.zetetic:sqlcipher-android:4.20.0@aar")
+    implementation("androidx.sqlite:sqlite:2.7.0")
+
+    // NarcoMonitor - Comunicación con API REST
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // NarcoMonitor - Sincronización en segundo plano
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+
     // Pruebas
     testImplementation(libs.junit)
 
@@ -103,4 +155,15 @@ dependencies {
     )
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Dependencias de la variante aislada
+    add(
+        "securityTestImplementation",
+        libs.androidx.compose.ui.test.manifest
+    )
+
+    add(
+        "securityTestImplementation",
+        libs.androidx.compose.ui.tooling
+    )
 }

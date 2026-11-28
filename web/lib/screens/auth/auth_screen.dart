@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../../services/auth_service.dart';
@@ -24,10 +25,13 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _token;
   Map<String, dynamic>? _user;
   final _service = AuthService();
+  Timer? _sessionTimer;
+  bool _checking = false;
   bool _hidden = true;
   bool _confirmHidden = true;
   @override
   void dispose() {
+    _sessionTimer?.cancel();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -68,7 +72,10 @@ class _AuthScreenState extends State<AuthScreen> {
           const SnackBar(content: Text('Cuenta creada. Ahora inicia sesión.')),
         );
       } else {
-        final token = data['token'] as String;
+        final token = data['token'];
+        if (token is! String || token.isEmpty) {
+          throw const AuthFailure('Token inválido.');
+        }
         final profile = await _service.request('me', token: token);
         if (!mounted) {
           return;
@@ -76,9 +83,13 @@ class _AuthScreenState extends State<AuthScreen> {
         _password.clear();
         _confirm.clear();
         setState(() {
+          _user = _validatedUser(profile);
           _token = token;
-          _user = profile['usuario'] as Map<String, dynamic>;
         });
+        _sessionTimer?.cancel();
+        _sessionTimer = Timer.periodic(
+          const Duration(seconds: 30), (_) => unawaited(_refresh()),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -95,40 +106,93 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _logout() => setState(() {
-    _token = null;
-    _user = null;
-    _password.clear();
-  });
+  Map<String, dynamic> _validatedUser(Map<String, dynamic> profile) {
+    final user = profile['usuario'];
+    if (user is! Map<String, dynamic> ||
+        user['id'] is! String || user['activo'] != true ||
+        user['rol'] is! String) {
+      throw const AuthFailure('Perfil inválido.');
+    }
+    return user;
+  }
+
+  void _clearSession() {
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
+    setState(() {
+      _token = null;
+      _user = null;
+      _checking = false;
+      _password.clear();
+      _confirm.clear();
+    });
+  }
+
+  void _logout() {
+    final token = _token;
+    if (token == null) return;
+    _clearSession();
+    unawaited(_revoke(token));
+  }
+
+  Future<void> _revoke(String token) async {
+    try {
+      await _service.request('logout', token: token, body: const {})
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      if (e is AuthFailure && e.statusCode == 401) return;
+      if (mounted && _token == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Sesión local cerrada. No se confirmó la revocación remota.'),
+        ));
+      }
+    }
+  }
+
   Future<void> _refresh() async {
     final token = _token;
-    if (token == null || _busy) return;
-    setState(() => _busy = true);
+    if (token == null || _busy || _checking) return;
+    setState(() => _checking = true);
     try {
       final profile = await _service.request('me', token: token);
       if (mounted && _token == token) {
-        setState(() => _user = profile['usuario'] as Map<String, dynamic>);
+        final user = _validatedUser(profile);
+        if (user['id'] != _user?['id']) {
+          _clearSession();
+          return;
+        }
+        setState(() => _user = user);
       }
     } catch (e) {
       if (mounted && _token == token) {
-        _logout();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo verificar la sesión.')),
-        );
+        if (e is AuthFailure && e.rejected) {
+          _clearSession();
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Sesión no disponible. Inicia sesión nuevamente.'),
+          ));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No se pudo verificar la sesión. Se reintentará.'),
+          ));
+        }
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && _token == token) setState(() => _checking = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => _user != null
+  Widget build(BuildContext context) {
+    final currentToken = _token;
+    return _user != null
       ? DashboardScreen(
           user: _user!,
           token: _token!,
-          onLogout: _logout,
+          onLogout: () {
+            if (_token == currentToken) _logout();
+          },
           onRefresh: _refresh,
-          busy: _busy,
+          busy: _busy || _checking,
         )
       : Scaffold(
           body: SafeArea(
@@ -155,7 +219,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     size: 42,
                                   ),
                                   const Text(
-                                    'NarcoMonitor',
+                                    'NarcoAlert IoT',
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 20),
@@ -280,7 +344,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 const Text(
-                                  'Acceso a NarcoMonitor',
+                                  'Acceso a NarcoAlert IoT',
                                   textAlign: TextAlign.center,
                                 ),
                               ],
@@ -303,4 +367,5 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
           ),
         );
+  }
 }

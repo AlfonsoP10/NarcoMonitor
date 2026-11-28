@@ -1,19 +1,26 @@
 package mx.edu.uptex.narcomonitor.ui
 
+import mx.edu.uptex.narcomonitor.ui.theme.*
+
+import android.os.SystemClock
+import kotlinx.coroutines.delay
+import androidx.compose.material3.MaterialTheme
+import mx.edu.uptex.narcomonitor.camera.CameraPreview
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Button
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,7 +30,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.edu.uptex.narcomonitor.alerts.AlarmaSonora
 import mx.edu.uptex.narcomonitor.alerts.AlarmaVibracion
 import mx.edu.uptex.narcomonitor.alerts.obtenerVibrador
@@ -31,117 +37,132 @@ import mx.edu.uptex.narcomonitor.ui.components.*
 import mx.edu.uptex.narcomonitor.viewmodel.NarcoMonitorViewModel
 
 @Composable
-fun NarcoMonitorScreen() {
+fun NarcoMonitorScreen(
+    viewModel: NarcoMonitorViewModel
+) {
+
     val context = LocalContext.current
+
     var permisoConcedido by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        )
     }
-    val viewModel: NarcoMonitorViewModel = viewModel()
-    var mostrarHistorial by rememberSaveable { mutableStateOf(false) }
-    var mostrarEstadisticas by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = mostrarHistorial || mostrarEstadisticas) {
-        mostrarHistorial = false
-        mostrarEstadisticas = false
-    }
-    if (mostrarEstadisticas) {
-        EstadisticasScreen(viewModel, onVolver = { mostrarEstadisticas = false })
-        return
-    }
-    if (mostrarHistorial) {
-        HistorialScreen(viewModel = viewModel, onVolver = { mostrarHistorial = false })
-        return
-    }
+
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var abrirMonitor by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = (tab != 0 || abrirMonitor)) { tab = 0; abrirMonitor = false }
     val monitoreando = viewModel.monitoreando
+
+    var interrupcion by rememberSaveable { mutableStateOf<String?>(null) }
+    var ultimoResultado by remember { mutableStateOf(0L) }
+    LaunchedEffect(monitoreando, permisoConcedido) {
+        if (!monitoreando) return@LaunchedEffect
+        interrupcion = null
+        ultimoResultado = 0L
+        val inicio = SystemClock.elapsedRealtime()
+        while (viewModel.monitoreando) {
+            val ahora = SystemClock.elapsedRealtime()
+            val sinRespuesta = if (ultimoResultado == 0L) ahora - inicio > 5000L
+                else ahora - ultimoResultado > 1500L
+            if (!permisoConcedido || sinRespuesta) {
+                interrupcion = "Monitoreo interrumpido: cámara sin respuesta o sin permiso. Reinicia manualmente."
+                viewModel.detenerMonitoreo()
+                break
+            }
+            delay(100)
+        }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { if (viewModel.monitoreando) viewModel.detenerMonitoreo() }
+    }
+
     val estadoOcular = viewModel.estadoOcular
+
     val estadoSomnolencia = viewModel.estadoSomnolencia
+
     val tipoCalibracion = viewModel.tipoCalibracion
+
     val sonidoHabilitado = viewModel.sonidoHabilitado
-    val vibradorDisponible = remember(context) { obtenerVibrador(context)?.hasVibrator() == true }
+
+    val vibradorDisponible = remember(context) {
+        obtenerVibrador(context)?.hasVibrator() == true
+    }
+
     AlarmaVibracion(
-        activa = monitoreando && permisoConcedido && estadoSomnolencia.alertaActiva,
-        habilitada = viewModel.vibracionHabilitada && vibradorDisponible
+        activa = monitoreando &&
+                permisoConcedido &&
+                estadoSomnolencia.alertaActiva,
+
+        habilitada = viewModel.vibracionHabilitada &&
+                vibradorDisponible
     )
 
     AlarmaSonora(
-        activa = monitoreando && permisoConcedido && estadoSomnolencia.alertaActiva,
+        activa = monitoreando &&
+                permisoConcedido &&
+                estadoSomnolencia.alertaActiva,
+
         habilitada = sonidoHabilitado
     )
 
-    val solicitarPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
-        permisoConcedido = concedido
-        if (!concedido) viewModel.detenerMonitoreo()
-    }
+    val solicitarPermiso =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { concedido ->
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF101827))
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Text("NarcoMonitor", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Sistema inteligente de monitoreo", color = Color.LightGray,
-            fontSize = 14.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
+            permisoConcedido = concedido
 
-        Button(onClick = {
-            viewModel.detenerMonitoreo()
-            mostrarHistorial = true
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text("Ver historial")
+            if (!concedido) {
+                viewModel.detenerMonitoreo()
+            }
         }
-        Button(onClick = {
-            viewModel.detenerMonitoreo()
-            mostrarEstadisticas = true
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text("Ver estadísticas")
-        }
-        viewModel.errorAlmacenamiento?.let {
-            Text("Error de almacenamiento: $it", color = Color(0xFFFFB4AB))
-        }
-        Spacer(Modifier.height(16.dp))
-        EstadoSistemaCard(
-            monitoreando = monitoreando, permisoConcedido = permisoConcedido,
-            eventos = estadoSomnolencia.eventosRegistrados,
-            onAccion = {
-                when {
-                    monitoreando -> viewModel.detenerMonitoreo()
-                    permisoConcedido -> viewModel.iniciarMonitoreo()
-                    else -> solicitarPermiso.launch(Manifest.permission.CAMERA)
+
+    Column(Modifier.fillMaxSize()) {
+        if (!monitoreando) interrupcion?.let { AlertBanner(it, true) }
+        if (monitoreando && permisoConcedido) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                val mensaje = when {
+                    estadoSomnolencia.alertaActiva -> "ALERTA: CIERRE OCULAR PROLONGADO"
+                    ultimoResultado == 0L -> "Iniciando cámara; aún sin lecturas"
+                    !estadoOcular.medicionValida -> "Sin medición ocular válida"
+                    else -> "Captura ocular en curso"
+                }
+                AlertBanner(mensaje, estadoSomnolencia.alertaActiva)
+                Box(Modifier.fillMaxWidth().height(120.dp)) {
+                    CameraPreview(onEstadoOcular = { estado ->
+                        if (viewModel.monitoreando) {
+                            ultimoResultado = SystemClock.elapsedRealtime()
+                            viewModel.procesarEstadoOcular(estado)
+                        }
+                    }, onError = {
+                        interrupcion = "Monitoreo interrumpido: no se pudo iniciar la cámara."
+                        viewModel.detenerMonitoreo()
+                    })
+                }
+                Button(onClick = { viewModel.detenerMonitoreo() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Detener monitoreo")
                 }
             }
-        )
-        Spacer(Modifier.height(20.dp))
-        CamaraCard(monitoreando, permisoConcedido, viewModel::procesarEstadoOcular)
-        Spacer(Modifier.height(16.dp))
-        AnalisisOcularCard(monitoreando, estadoOcular)
-        Spacer(Modifier.height(16.dp))
-        CalibracionCard(
-            monitoreando = monitoreando,
-            permisoConcedido = permisoConcedido,
-            estado = estadoSomnolencia,
-            tipoCalibracion = tipoCalibracion,
-            cantidadMuestras = viewModel.muestrasCalibracion.size,
-            onCalibrarAbiertos = viewModel::iniciarCalibracionAbiertos,
-            onCalibrarCerrados = viewModel::iniciarCalibracionCerrados,
-            onCancelar = viewModel::cancelarCalibracion,
-            onReiniciar = viewModel::reiniciarCalibracionYContador
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Alerta sonora", color = Color.White)
-            Switch(checked = sonidoHabilitado, onCheckedChange = viewModel::establecerSonidoHabilitado)
         }
-        Spacer(Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (vibradorDisponible) "Alerta por vibración" else "Vibración no disponible", color = Color.White, modifier = Modifier.weight(1f))
-            Switch(checked = viewModel.vibracionHabilitada && vibradorDisponible,
-                enabled = vibradorDisponible, onCheckedChange = viewModel::establecerVibracionHabilitada)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                1 -> SensoresScreen()
+                2 -> AlertasScreen(viewModel)
+                3 -> ActividadScreen(viewModel) { tab = 0; abrirMonitor = false }
+                4 -> ConfiguracionScreen(viewModel, vibradorDisponible)
+                else -> if (abrirMonitor || monitoreando) MonitoreoScreen(viewModel, permisoConcedido) { solicitarPermiso.launch(Manifest.permission.CAMERA) }
+                    else InicioScreen({ abrirMonitor = true }, { tab = 3 })
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        AlertaCard(monitoreando, tipoCalibracion, estadoOcular, estadoSomnolencia)
-        Spacer(Modifier.height(20.dp))
-        Text("Prototipo universitario v0.14 (alertas por vibración)", color = Color.Gray, fontSize = 12.sp)
+        androidx.compose.material3.NavigationBar {
+            listOf("Inicio", "Sensores", "Alertas", "Historial", "Ajustes").forEachIndexed { i, label ->
+                NavigationBarItem(selected = tab == i, onClick = { tab = i; if (!monitoreando) abrirMonitor = false }, enabled = true,
+                    icon = { Text(listOf("⌂", "◉", "!", "≡", "⚙")[i]) }, label = { Text(label, fontSize = 10.sp) })
+            }
+        }
     }
 }

@@ -1,6 +1,12 @@
 services:
   db:
     image: postgres:17
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        install -o postgres -g postgres -m 0600 /tls/server.key /run/narco-tls/server.key
+        install -o postgres -g postgres -m 0644 /tls/server.crt /run/narco-tls/server.crt
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/narco-tls/server.crt -c ssl_key_file=/run/narco-tls/server.key
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?required}
       POSTGRES_USER: ${POSTGRES_USER:?required}
@@ -8,6 +14,12 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ${NARCO_TLS_DIR:?required}/server:/tls:ro
+    tmpfs:
+      - /run/narco-tls
+    security_opt:
+      - no-new-privileges:true
+    networks: [datos]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -22,9 +34,21 @@ services:
       - "127.0.0.1:5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
+    networks: [datos, administracion]
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       db:
         condition: service_healthy
 volumes:
   postgres_data:
+    external: true
+    name: narcomonitor_postgres_data
   pgadmin_data:
+    external: true
+    name: narcomonitor_pgadmin_data
+networks:
+  datos:
+    internal: true
+  frontend:
+  administracion:

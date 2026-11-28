@@ -24,7 +24,7 @@ class FaceAnalyzer(context: Context, private val onResultado: (EstadoOcular) -> 
             try { onResultado(calcularEstado(landmarker.detect(mpImage), rotated.width, rotated.height)) }
             finally { mpImage.close() }
         } catch (e: Exception) {
-            Log.e("NarcoMonitor", "Error al analizar rostro", e)
+            Log.e("NarcoMonitor", "Error al analizar rostro")
             onResultado(EstadoOcular())
         } finally { image.close() }
     }
