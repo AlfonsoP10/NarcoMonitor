@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/brand_panel.dart';
+import '../../core/theme/theme_preferences.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -198,46 +199,38 @@ class _AuthScreenState extends State<AuthScreen> {
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 900;
+                final wide = constraints.maxWidth >= 960;
                 final form = Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460),
+                      constraints: const BoxConstraints(maxWidth: 760),
                       child: Card(
+                        elevation: 8,
+                        shadowColor: const Color(0x33102B39),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: BorderSide(color: Theme.of(context).dividerColor)),
                         child: Padding(
-                          padding: const EdgeInsets.all(28),
-                          child: Form(
+                          padding: EdgeInsets.all(wide ? 48 : 24),
+                          child: Theme(
+                            data: Theme.of(context).copyWith(inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24))),
+                            child: Form(
                             key: _form,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (!wide) ...[
-                                  const Icon(
-                                    Icons.remove_red_eye_outlined,
-                                    size: 42,
-                                  ),
-                                  const Text(
-                                    'NarcoAlert IoT',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: 20),
-                                ],
-                                Text(
-                                  _register ? 'Crear cuenta' : 'Bienvenido',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium
-                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                if (!wide) const BrandIdentity(compact: true),
+                                Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                                  IconButton(tooltip: 'Cambiar tema', onPressed: () => setThemePreference(Theme.of(context).brightness != Brightness.dark), icon: Icon(Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined)),
+                                ]),
+                                Container(
+                                  padding: const EdgeInsets.only(left: 16),
+                                  decoration: BoxDecoration(border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 4))),
+                                  child: Text.rich(TextSpan(text: _register ? 'Crear cuenta' : 'Bienvenido a ', children: [if (!_register) TextSpan(text: 'NarcoAlert', style: TextStyle(color: Theme.of(context).colorScheme.primary))]), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: wide ? 42 : 28)),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _register
-                                      ? 'Completa tus datos para registrarte.'
-                                      : 'Inicia sesión para acceder a tu cuenta.',
-                                ),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 12),
+                                Text(_register ? 'Completa tus datos para registrarte.' : 'Accede a tu cuenta para consultar el monitoreo, actividad y alertas registradas.', style: Theme.of(context).textTheme.bodyLarge),
+                                const SizedBox(height: 32),
                                 if (_register) ...[
                                   TextFormField(
                                     enabled: !_busy,
@@ -250,7 +243,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ? 'Ingresa tu nombre'
                                         : null,
                                   ),
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: 22),
                                 ],
                                 TextFormField(
                                   enabled: !_busy,
@@ -266,7 +259,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                       ? null
                                       : 'Ingresa un correo válido',
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 22),
                                 TextFormField(
                                   enabled: !_busy,
                                   controller: _password,
@@ -295,7 +288,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                       : null,
                                 ),
                                 if (_register) ...[
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: 22),
                                   TextFormField(
                                     enabled: !_busy,
                                     controller: _confirm,
@@ -322,16 +315,23 @@ class _AuthScreenState extends State<AuthScreen> {
                                         : null,
                                   ),
                                 ],
-                                const SizedBox(height: 24),
-                                FilledButton(
+                                const SizedBox(height: 32),
+                                DecoratedBox(
+                                  decoration: BoxDecoration(gradient: LinearGradient(colors: _busy ? [Colors.grey, Colors.grey] : const [Color(0xFF087F78), Color(0xFF005B59)]), borderRadius: BorderRadius.circular(16)),
+                                  child: FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: Colors.transparent, foregroundColor: Colors.white, disabledBackgroundColor: Colors.transparent, disabledForegroundColor: Colors.white70, minimumSize: const Size(0, 72), textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 20, fontWeight: FontWeight.w700), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                                   onPressed: _busy ? null : _submit,
-                                  child: Text(
+                                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    if (_busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) else const Icon(Icons.login),
+                                    const SizedBox(width: 12),
+                                    Flexible(child: Text(
                                     _busy
                                         ? 'Procesando...'
                                         : _register
                                         ? 'Registrarme'
                                         : 'Iniciar sesión',
-                                  ),
+                                  )),]),
+                                ),
                                 ),
                                 const SizedBox(height: 12),
                                 TextButton(
@@ -343,12 +343,15 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                const Text(
-                                  'Acceso a NarcoAlert IoT',
-                                  textAlign: TextAlign.center,
-                                ),
+                                const Divider(),
+                                const SizedBox(height: 12),
+                                const Icon(Icons.shield_outlined),
+                                const Text('Acceso con cuenta autorizada', textAlign: TextAlign.center),
+                                const SizedBox(height: 8),
+                                const Text('Prototipo universitario. No es un sistema de diagnóstico médico.', textAlign: TextAlign.center),
                               ],
                             ),
+                          ),
                           ),
                         ),
                       ),
@@ -356,12 +359,18 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 );
                 return wide
-                    ? Row(
-                        children: [
+                    ? Stack(children: [
+                        Row(children: [
                           const Expanded(child: BrandPanel()),
-                          Expanded(child: form),
-                        ],
-                      )
+                          Expanded(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Theme.of(context).colorScheme.primary.withValues(alpha: .09), Theme.of(context).scaffoldBackgroundColor, Theme.of(context).scaffoldBackgroundColor])), child: form)),
+                        ]),
+                        Positioned(left: constraints.maxWidth / 2 - 70, top: 0, bottom: 0, width: 140,
+                          child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [
+                            const Color(0xFF103D49).withValues(alpha: 0),
+                            Theme.of(context).scaffoldBackgroundColor,
+                            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                          ], stops: const [0, .5, 1]))))),
+                      ])
                     : form;
               },
             ),

@@ -28,3 +28,19 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/images/narco_driver.jpg
+    - assets/font_licenses/
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/narco_inter_regular.ttf
+          weight: 400
+        - asset: assets/fonts/narco_inter_bold.ttf
+          weight: 700
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/narco_montserrat_bold.ttf
+          weight: 700

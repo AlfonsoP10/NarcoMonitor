@@ -7,7 +7,42 @@ const fecha = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2
 const bad = res => res.status(400).json({error:'DATOS_INVALIDOS'});
 const missing = res => res.status(404).json({error:'RECURSO_NO_ENCONTRADO'});
 const page = q => Object.keys(q).every(k=>['limite','offset'].includes(k)) && [q.limite??'50',q.offset??'0'].every(x=>typeof x==='string'&&/^\d+$/.test(x)) && Number(q.limite??50)>=1 && Number(q.limite??50)<=100 && Number(q.offset??0)<=1000000 ? [Number(q.limite??50),Number(q.offset??0)] : null;
+// Volatile, bounded telemetry. Never persist biometric samples.
+const live = new Map();
+const ttl = 5000;
+const prune = () => { const now=Date.now(); for(const [k,v] of live) if(now-v.at>=ttl) live.delete(k); };
+setInterval(prune,1000).unref();
+const number = (v,max) => typeof v==='number' && Number.isFinite(v) && v>=0 && v<=max;
+const nullable = (v,max) => v===null || number(v,max);
 export function installIoT(app) {
+ app.post('/api/monitoreo/vivo',auth,async(req,res)=>{
+  const b=req.body;
+  if(!campos(b,['activo','captura','ear','umbral','segundos','cierre_ms','contador','alarma','cerrados']) ||
+   !['activo','captura','alarma','cerrados'].every(k=>typeof b[k]==='boolean') ||
+   !nullable(b.ear,10)||!nullable(b.umbral,10)||!nullable(b.cierre_ms,86400000)||
+   !Number.isSafeInteger(b.segundos)||!number(b.segundos,31536000)||!Number.isSafeInteger(b.contador)||!number(b.contador,2147483647)||
+   (!b.captura&&(b.ear!==null||b.cierre_ms!==null||b.cerrados))||(!b.activo&&(b.captura||b.alarma)))return bad(res);
+  prune(); const key=req.sesionId;
+  if(!b.activo){live.delete(key);return res.json({ok:true});}
+  if(!live.has(key)&&live.size>=1000)return res.status(503).json({error:'CAPACIDAD_TEMPORAL'});
+  const now=Date.now(); const prev=live.get(key);
+  const serie=(prev&&prev.usuario===req.usuario.id&&b.segundos>=prev.body.segundos?prev.serie:[]).filter(x=>now-x.t<=12000);
+  serie.push({t:now,ear:b.ear});
+  live.set(key,{usuario:req.usuario.id,at:now,body:b,serie:serie.slice(-24)});
+  res.json({ok:true});
+ });
+ app.get('/api/monitoreo/vivo',auth,async(req,res)=>{
+  prune();
+  const candidates=[...live.entries()].filter(([,v])=>v.usuario===req.usuario.id);
+  if(!candidates.length)return res.json({estado:'NO_VERIFICADO'});
+  const {rows}=await pool.query('SELECT id FROM public.sesiones WHERE usuario_id=$1 AND id=ANY($2::uuid[]) AND fecha_revocacion IS NULL AND fecha_expiracion>CURRENT_TIMESTAMP',[req.usuario.id,candidates.map(([k])=>k)]);
+  const allowed=new Set(rows.map(r=>r.id));
+  const valid=candidates.filter(([k,v])=>allowed.has(k)&&live.get(k)===v&&Date.now()-v.at<ttl).sort((a,b)=>b[1].at-a[1].at);
+  if(!valid.length)return res.json({estado:'NO_VERIFICADO'});
+  if(valid.length>1)return res.json({estado:'MULTIPLES_CAPTURAS'});
+  const [key,v]=valid[0];
+  res.json({estado:'ACTIVO',...v.body,serie:v.serie,edad_ms:Date.now()-v.at});
+ });
  app.get('/api/dispositivos',auth,async(req,res)=>{
   const p=page(req.query); if(!p)return bad(res);
   const {rows}=await pool.query('SELECT * FROM public.dispositivos_iot WHERE usuario_id=$1 ORDER BY fecha_creacion DESC,id LIMIT $2 OFFSET $3',[req.usuario.id,...p]);res.json({dispositivos:rows});

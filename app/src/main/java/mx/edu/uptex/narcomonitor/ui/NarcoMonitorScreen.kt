@@ -7,6 +7,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeout
+import com.google.gson.JsonObject
+import com.google.gson.JsonNull
+import mx.edu.uptex.narcomonitor.data.remote.ApiClient
+import mx.edu.uptex.narcomonitor.data.session.SessionManager
 import androidx.compose.material3.MaterialTheme
 import mx.edu.uptex.narcomonitor.camera.CameraPreview
 import android.Manifest
@@ -139,6 +147,36 @@ fun NarcoMonitorScreen(
                 delay(250)
             }
         } else { segundos = 0L }
+    }
+    val sessionManager = remember(context) { SessionManager(context.applicationContext) }
+    LaunchedEffect(viewModel, monitoreando, permisoConcedido) {
+        val session = withContext(Dispatchers.IO) { sessionManager.obtenerSesionGuardada() } ?: return@LaunchedEffect
+        do {
+            try {
+                if (!withContext(Dispatchers.IO) { sessionManager.esTokenActual(session.token) }) break
+                val active = viewModel.monitoreando && permisoConcedido
+                val ocular = viewModel.estadoOcular
+                val detector = viewModel.estadoSomnolencia
+                val fresh = active && ultimoResultado != 0L && SystemClock.elapsedRealtime() - ultimoResultado <= 1500L
+                val valid = fresh && ocular.medicionValida && ocular.rostroDetectado && ocular.earPromedio.isFinite() && ocular.earPromedio >= 0f
+                val body = JsonObject().apply {
+                    addProperty("activo", active)
+                    addProperty("captura", fresh)
+                    if (valid) addProperty("ear", ocular.earPromedio) else add("ear", JsonNull.INSTANCE)
+                    if (active && detector.calibrado && detector.umbralEAR.isFinite()) addProperty("umbral", detector.umbralEAR) else add("umbral", JsonNull.INSTANCE)
+                    addProperty("segundos", if (active) segundos else 0L)
+                    if (valid) addProperty("cierre_ms", detector.duracionCierreMs) else add("cierre_ms", JsonNull.INSTANCE)
+                    addProperty("contador", detector.eventosRegistrados)
+                    addProperty("alarma", active && detector.alertaActiva)
+                    addProperty("cerrados", valid && detector.ojosCerrados)
+                }
+                withTimeout(2500L) { ApiClient.iotApi.post("api/monitoreo/vivo", "Bearer ${session.token}", body) }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) { /* Remote failure does not stop capture. */ }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { /* Local detection remains independent. */ }
+            if (!monitoreando || !permisoConcedido) break
+            delay(1000L)
+        } while (viewModel.monitoreando)
     }
     val scrollMonitor = rememberScrollState()
     // Keep capture and alarms outside the animated destination content.

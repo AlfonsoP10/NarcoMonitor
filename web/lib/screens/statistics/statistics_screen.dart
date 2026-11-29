@@ -1,11 +1,11 @@
 import '../../widgets/narco_components.dart';
+import '../../widgets/filtros_eventos_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/estadisticas.dart';
 import '../../utils/zona_horaria.dart';
 import '../../services/estadisticas_service.dart';
-import '../../widgets/estadisticas/indicador_card.dart';
 import '../../widgets/estadisticas/graficas_estadisticas.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -87,89 +87,16 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   Widget _filtros() {
     final formato = DateFormat('dd/MM/yyyy');
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Filtros de análisis',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const Text('Zona horaria: America/Mexico_City; el día final se incluye completo.'),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _elegirFecha(true),
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    'Desde: ${_desde == null ? "Todas" : formato.format(_desde!)}',
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _elegirFecha(false),
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    'Hasta: ${_hasta == null ? "Todas" : formato.format(_hasta!)}',
-                  ),
-                ),
-                DropdownButton<String>(
-                  value: _estado ?? '',
-                  onChanged: _busy
-                      ? null
-                      : (v) => setState(() => _estado = v == '' ? null : v),
-                  items: const [
-                    DropdownMenuItem(
-                      value: '',
-                      child: Text('Todos los estados'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'FINALIZADO',
-                      child: Text('Finalizado'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'EN_CURSO',
-                      child: Text('En curso'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'INTERRUMPIDO',
-                      child: Text('Interrumpido'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            if (_errorFiltro != null)
-              Text(
-                _errorFiltro!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                FilledButton(
-                  onPressed: _busy ? null : _aplicar,
-                  child: const Text('Aplicar filtros'),
-                ),
-                TextButton(
-                  onPressed: _busy ? null : _limpiar,
-                  child: const Text('Limpiar filtros'),
-                ),
-              ],
-            ),
-            Text(
-              _filtrado
-                  ? 'Mostrando resultados de los filtros aplicados.'
-                  : 'Mostrando todos los registros.',
-            ),
-          ],
-        ),
-      ),
+    return FiltrosEventosPanel(
+      titulo: 'Filtros de análisis',
+      desde: _desde == null ? 'Sin límite' : formato.format(_desde!),
+      hasta: _hasta == null ? 'Sin límite' : formato.format(_hasta!),
+      estado: _estado ?? '', busy: _busy,
+      onDesde: () => _elegirFecha(true), onHasta: () => _elegirFecha(false),
+      onEstado: (v) => setState(() => _estado = v == '' ? null : v),
+      onActualizar: _load, onLimpiar: _limpiar, onAplicar: _aplicar,
+      error: _errorFiltro,
+      resumen: _filtrado ? 'Mostrando resultados de los filtros aplicados.' : 'Mostrando todos los registros.',
     );
   }
 
@@ -213,25 +140,33 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   String _ear(num? value, int digits) =>
       value?.toStringAsFixed(digits) ?? 'Sin datos';
 
+  Widget _metricGrid(List<(String,String,IconData,int)> items, int maxColumns, bool primary) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final colors = [theme.colorScheme.primary, dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8), theme.colorScheme.error];
+    return LayoutBuilder(builder: (context, c) {
+      final columns = c.maxWidth >= maxColumns * 210 ? maxColumns : c.maxWidth >= 460 ? 2 : 1;
+      final width = (c.maxWidth - 12 * (columns - 1)) / columns;
+      return Wrap(spacing: 12, runSpacing: 12, children: [for (final item in items) SizedBox(width: width, child: Card(margin: EdgeInsets.zero, color: Color.alphaBlend(colors[item.$4].withValues(alpha: primary ? .09 : .03), theme.colorScheme.surface), child: Padding(padding: EdgeInsets.all(primary ? 20 : 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: colors[item.$4].withValues(alpha: .12), borderRadius: BorderRadius.circular(12)), child: Icon(item.$3, color: colors[item.$4])),
+        const SizedBox(height: 12), Text(item.$1), const SizedBox(height: 6), Text(item.$2, style: (primary ? theme.textTheme.headlineMedium : theme.textTheme.titleLarge)?.copyWith(color: colors[item.$4])),
+      ]))))]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _data?.resumen;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(24),
       children: [
-        const SectionHeader(title: 'Estadísticas'),
+        Text('Actividad y estadísticas', style: Theme.of(context).textTheme.headlineMedium),
         const Text(
           'Indicadores de monitoreo ocular de tu cuenta. No constituyen un diagnóstico médico.',
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _busy ? null : _load,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Actualizar'),
-          ),
-        ),
+        const SizedBox(height: 16),
         _filtros(),
+        const SizedBox(height: 20),
         if (_busy) const LoadingState(label: 'Consultando registros…'),
         if (_error != null)
           Text(
@@ -245,81 +180,22 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ? 'No hay eventos para los filtros seleccionados.'
                   : 'No hay eventos registrados.',
             ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 900
-                  ? 4
-                  : constraints.maxWidth >= 480
-                  ? 2
-                  : 1;
-              const gap = 12.0;
-              final width =
-                  (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final item in <(String, String, IconData)>[
-                    (
-                      'Total de eventos',
-                      '${r.total}',
-                      Icons.monitor_heart_outlined,
-                    ),
-                    (
-                      'Duración acumulada',
-                      _seconds(r.duracionTotalMs),
-                      Icons.schedule,
-                    ),
-                    (
-                      'Duración promedio',
-                      _seconds(r.duracionPromedioMs),
-                      Icons.timer_outlined,
-                    ),
-                    (
-                      'Duración máxima',
-                      _seconds(r.duracionMaximaMs),
-                      Icons.hourglass_top,
-                    ),
-                    (
-                      'Duración mínima',
-                      _seconds(r.duracionMinimaMs),
-                      Icons.timer_outlined,
-                    ),
-                    (
-                      'EAR mínimo global',
-                      _ear(r.earMinimoGlobal, 3),
-                      Icons.remove_red_eye_outlined,
-                    ),
-                    (
-                      'Promedio de EAR mínimos',
-                      _ear(r.earMinimoPromedio, 4),
-                      Icons.visibility_outlined,
-                    ),
-                    (
-                      'Eventos con alarma',
-                      '${r.conAlarma}',
-                      Icons.notifications_active_outlined,
-                    ),
-                    (
-                      'Porcentaje con alarma',
-                      r.total == 0
-                          ? 'Sin datos'
-                          : '${r.porcentajeConAlarma.toStringAsFixed(2)} %',
-                      Icons.percent,
-                    ),
-                  ])
-                    SizedBox(
-                      width: width,
-                      child: IndicadorCard(
-                        label: item.$1,
-                        value: item.$2,
-                        icon: item.$3,
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+          _metricGrid([
+            ('Total de eventos', '${r.total}', Icons.monitor_heart_outlined, 0),
+            ('Duración acumulada', _seconds(r.duracionTotalMs), Icons.schedule, 1),
+            ('Eventos con alarma', '${r.conAlarma}', Icons.notifications_active_outlined, 2),
+            ('Duración promedio', _seconds(r.duracionPromedioMs), Icons.timer_outlined, 0),
+          ], 4, true),
+          const SizedBox(height: 20),
+          Text('Indicadores complementarios', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          _metricGrid([
+            ('Duración máxima', _seconds(r.duracionMaximaMs), Icons.hourglass_top, 1),
+            ('Duración mínima', _seconds(r.duracionMinimaMs), Icons.timer_outlined, 1),
+            ('EAR mínimo global', _ear(r.earMinimoGlobal, 3), Icons.visibility_outlined, 0),
+            ('Promedio de EAR mínimos', _ear(r.earMinimoPromedio, 4), Icons.visibility_outlined, 0),
+            ('Porcentaje con alarma', r.total == 0 ? 'Sin datos' : '${r.porcentajeConAlarma.toStringAsFixed(2)} %', Icons.percent, 2),
+          ], 5, false),
           const SizedBox(height: 16),
           GraficasEstadisticas(data: _data!),
           const SizedBox(height: 16),

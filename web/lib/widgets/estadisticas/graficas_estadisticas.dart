@@ -29,7 +29,7 @@ class GraficasEstadisticas extends StatelessWidget {
     topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
     rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
     leftTitles: const AxisTitles(
-      sideTitles: SideTitles(showTitles: true, reservedSize: 48),
+      sideTitles: SideTitles(showTitles: true, reservedSize: 56, maxIncluded: false),
     ),
     bottomTitles: AxisTitles(
       sideTitles: SideTitles(
@@ -38,7 +38,7 @@ class GraficasEstadisticas extends StatelessWidget {
         reservedSize: 30,
         getTitlesWidget: (value, meta) =>
             value == value.roundToDouble() && value >= 0 && value < count
-            ? Text('${value.toInt() + 1}', style: const TextStyle(fontSize: 10))
+            ? Text('${value.toInt() + 1}', style: const TextStyle(fontSize: 12))
             : const SizedBox.shrink(),
       ),
     ),
@@ -77,12 +77,15 @@ class GraficasEstadisticas extends StatelessWidget {
           Text(
             'Gráficas individuales: ${p.length} eventos más recientes de ${r.total}. Los indicadores y la distribución incluyen todos los registros.',
           ),
-        if (p.isNotEmpty) ...[
-          panel(
+        if (p.isNotEmpty) LayoutBuilder(builder: (context, c) {
+          final sideBySide = c.maxWidth >= 900 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
+          final duration = panel(
             'Duración por evento (s)',
-            SizedBox(
-              height: 240,
-              child: BarChart(
+            Column(
+              children: [
+                SizedBox(
+                  height: 240,
+                  child: BarChart(
                 BarChartData(
                   minY: 0,
                   maxY: maxSeconds * 1.2,
@@ -113,9 +116,12 @@ class GraficasEstadisticas extends StatelessWidget {
                   ),
                 ),
               ),
+                ),
+                const Text('Duración en segundos de cada evento.', textAlign: TextAlign.center),
+              ],
             ),
-          ),
-          panel(
+          );
+          final ear = panel(
             'EAR mínimo y umbral por evento',
             Column(
               children: [
@@ -176,8 +182,25 @@ class GraficasEstadisticas extends StatelessWidget {
                 const Text('Mínimos por evento; no es una señal continua.'),
               ],
             ),
-          ),
-        ],
+          );
+          if (!sideBySide) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [duration, const SizedBox(height: 12), ear],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: duration),
+                const SizedBox(width: 12),
+                Expanded(child: ear),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
         panel(
           'Distribución por estado (todos los eventos)',
           Column(

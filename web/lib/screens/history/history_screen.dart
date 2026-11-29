@@ -1,4 +1,5 @@
 import '../../widgets/narco_components.dart';
+import '../../widgets/filtros_eventos_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -132,79 +133,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(24),
     children: [
-      const SectionHeader(title: 'Mis eventos'),
+      Text('Historial de eventos', style: Theme.of(context).textTheme.headlineMedium),
       const Text(
         'Registros de monitoreo ocular de tu cuenta. '
         'No constituyen un diagnóstico médico.',
       ),
-      const SizedBox(height: 8),
-      const Text(
-        'Zona horaria: America/Mexico_City. '
-        'El día final se incluye completo.',
-      ),
       const SizedBox(height: 16),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          OutlinedButton(
-            onPressed: busy ? null : () => elegir(true),
-            child: Text(
-              'Desde: ${desde == null ? "Todas" : fmt.format(desde!)}',
-            ),
-          ),
-          OutlinedButton(
-            onPressed: busy ? null : () => elegir(false),
-            child: Text(
-              'Hasta: ${hasta == null ? "Todas" : fmt.format(hasta!)}',
-            ),
-          ),
-          DropdownButton<String>(
-            value: estado,
-            items: [
-              'Todos',
-              'FINALIZADO',
-              'EN_CURSO',
-              'INTERRUMPIDO',
-            ].map((s) => DropdownMenuItem(
-              value: s,
-              child: Text(s),
-            )).toList(),
-            onChanged: busy
-                ? null
-                : (s) {
-                    if (s != null) {
-                      setState(() => estado = s);
-                      load();
-                    }
-                  },
-          ),
-          TextButton(
-            onPressed: busy
-                ? null
-                : () {
-                    setState(() {
-                      desde = null;
-                      hasta = null;
-                      estado = 'Todos';
-                    });
-                    load();
-                  },
-            child: const Text('Limpiar filtros'),
-          ),
-          TextButton.icon(
-            onPressed: busy
-                ? null
-                : () => load(pagina: offset),
-            icon: const Icon(Icons.refresh),
-            label: const Text('Actualizar'),
-          ),
-        ],
+      FiltrosEventosPanel(
+        titulo: 'Filtros del historial',
+        desde: desde == null ? 'Sin límite' : fmt.format(desde!),
+        hasta: hasta == null ? 'Sin límite' : fmt.format(hasta!),
+        estado: estado == 'Todos' ? '' : estado, busy: busy,
+        onDesde: () => elegir(true), onHasta: () => elegir(false),
+        onEstado: (v) { setState(() => estado = v == '' ? 'Todos' : v); load(); },
+        onActualizar: () => load(pagina: offset),
+        onLimpiar: () { setState(() { desde = null; hasta = null; estado = 'Todos'; }); load(); },
+        resumen: 'Los cambios se aplican automáticamente.',
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
       if (busy) const LoadingState(label: 'Consultando registros…'),
       if (error != null)
         Text(
@@ -214,52 +162,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       if (!busy && error == null) ...[
-        Text('Eventos encontrados: $total'),
+        Text('Eventos encontrados: $total', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 12),
         if (eventos.isEmpty)
           const Padding(
             padding: EdgeInsets.all(20),
             child: Text('No hay eventos para estos filtros.'),
           ),
-        for (final e in eventos)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 18,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 160,
-                    child: Text(
-                      DateFormat('dd/MM/yyyy HH:mm:ss').format(
-                        ZonaHoraria.convertir(e.inicio),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${(e.duracion / 1000).toStringAsFixed(2)} s',
-                  ),
-                  Text('EAR: ${e.ear.toStringAsFixed(3)}'),
-                  Chip(
-                    label: Text(e.estado),
-                    avatar: Icon(
-                      e.estado == 'FINALIZADO'
-                          ? Icons.check_circle_outline
-                          : e.estado == 'EN_CURSO'
-                          ? Icons.timelapse
-                          : Icons.warning_amber,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => mostrarEvento(context, e),
-                    child: const Text('Ver detalle'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        Wrap(
+        if (eventos.isNotEmpty) Card(child: Padding(padding: const EdgeInsets.all(16), child: LayoutBuilder(builder: (context, c) => SingleChildScrollView(scrollDirection: Axis.horizontal, child: ConstrainedBox(constraints: BoxConstraints(minWidth: c.maxWidth), child: DataTable(
+          headingRowHeight: 56, dataRowMinHeight: 56, dataRowMaxHeight: 72, headingTextStyle: Theme.of(context).textTheme.titleSmall,
+          headingRowColor: WidgetStatePropertyAll(Theme.of(context).colorScheme.primary.withValues(alpha: .08)),
+          columns: const [DataColumn(label: Text('Fecha y hora')), DataColumn(label: Text('Duración')), DataColumn(label: Text('EAR mínimo')), DataColumn(label: Text('Estado')), DataColumn(label: Text('Detalle'))],
+          rows: [for (final e in eventos) DataRow(cells: [
+            DataCell(Text(DateFormat('dd/MM/yyyy HH:mm:ss').format(ZonaHoraria.convertir(e.inicio)))),
+            DataCell(Text('${(e.duracion / 1000).toStringAsFixed(2)} s')),
+            DataCell(Text(e.ear.toStringAsFixed(3))),
+            DataCell(Chip(backgroundColor: (e.estado == 'INTERRUMPIDO' ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary).withValues(alpha: .10), label: Text(e.estado), avatar: Icon(e.estado == 'FINALIZADO' ? Icons.check_circle_outline : e.estado == 'EN_CURSO' ? Icons.timelapse : Icons.warning_amber))),
+            DataCell(TextButton.icon(icon: const Icon(Icons.visibility_outlined), label: const Text('Ver detalle'), onPressed: () => mostrarEvento(context, e))),
+          ])],
+        )))))),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Wrap(
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -281,7 +202,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: const Text('Siguiente'),
             ),
           ],
-        ),
+        ))),
       ],
     ],
   );
