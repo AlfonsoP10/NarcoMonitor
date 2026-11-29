@@ -88,7 +88,7 @@ internal fun ConfiguracionScreen(viewModel: NarcoMonitorViewModel, vibradorDispo
                 HorizontalDivider(color=c.outlineVariant)
                 ProfileSwitch("vibrate","Vibración",if(vibradorDisponible) "Aviso por vibración ante una alerta" else "No disponible en este dispositivo",viewModel.vibracionHabilitada && vibradorDisponible,!activo && vibradorDisponible,viewModel::establecerVibracionHabilitada)
                 HorizontalDivider(color=c.outlineVariant)
-                ProfileLink("target","Calibración del detector","Ajusta el umbral del análisis ocular",onMonitor)
+                ProfileLink("target","Calibración del detector","Ajusta el umbral ocular únicamente en reposo",onMonitor)
                 Text(if(activo) "Detén el monitoreo para cambiar los avisos." else "Desactivar avisos puede impedir que percibas una alerta.",fontFamily=profileBody,fontSize=11.sp,color=c.onSurfaceVariant)
             }
             ProfileHeading("Sincronización", "Estado de conexión y actualización de datos")

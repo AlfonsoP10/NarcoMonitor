@@ -143,7 +143,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 28),
               for (var i = 0; i < pages.length; i++) Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Semantics(selected: navIndex == i, button: true, child: Tooltip(message: extended ? "" : labels[i], child: Material(
+                child: Semantics(label: extended ? null : labels[i], selected: navIndex == i, button: true, child: Tooltip(message: labels[i], child: Material(
                   color: navIndex == i ? const Color(0xFF164B50) : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(hoverColor: Colors.transparent, borderRadius: BorderRadius.circular(14), onTap: () => navigate(i), child: Padding(
@@ -163,7 +163,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               for (final entry in const {'Estadísticas':'Resumen y estadísticas', 'Historial de eventos':'Historial', 'Episodios':'Episodios'}.entries)
                 ChoiceChip(avatar: Icon(entry.key == 'Estadísticas' ? Icons.bar_chart : entry.key == 'Episodios' ? Icons.assignment_outlined : Icons.history), label: Text(entry.value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), selected: selected == entry.key, onSelected: (_) => setState(() => page = entry.key)),
             ])))),
-            Expanded(child: content),
+            Expanded(child: TweenAnimationBuilder<double>(
+              key: ValueKey(selected),
+              tween: Tween<double>(begin: 0.94, end: 1),
+              duration: MediaQuery.of(context).disableAnimations || live != null || liveStatus == 'Varias capturas activas' || selected == 'Alertas' || navIndex == 2 ? Duration.zero : const Duration(milliseconds: 160),
+              builder: (context, opacity, child) => Opacity(opacity: live != null || liveStatus == 'Varias capturas activas' || selected == 'Alertas' || navIndex == 2 || MediaQuery.of(context).disableAnimations ? 1 : opacity, child: child),
+              child: content,
+            )),
           ])),
         ]),
       );

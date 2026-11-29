@@ -180,7 +180,8 @@ fun NarcoMonitorScreen(
     }
     val scrollMonitor = rememberScrollState()
     // Keep capture and alarms outside the animated destination content.
-    val animarDestino = !monitoreando && tab != 2 && tab != 3
+    val movimientoPermitido = android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    val animarDestino = movimientoPermitido && !monitoreando && tab != 2 && tab != 3
     val entrada = remember(tab, animarDestino) { Animatable(if (animarDestino) 0.88f else 1f) }
     LaunchedEffect(entrada) { entrada.animateTo(1f, tween(durationMillis = 180)) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {

@@ -210,12 +210,21 @@ private fun CalibracionPremium(vm: NarcoMonitorViewModel, permiso: Boolean) {
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) { MonitorGlyph("target",c.primary); Text("Calibración personalizada",fontFamily=monitorHead,fontSize=18.sp,color=c.onSurface) }
             Text(if(estado.calibrado) "Calibración completada" else "Calibración pendiente",fontFamily=monitorBody,fontWeight=FontWeight.Bold,color=if(estado.calibrado) c.primary else c.onSurfaceVariant)
+            Surface(color=c.primary.copy(alpha=.08f),shape=RoundedCornerShape(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text("Cómo calibrar",style=MaterialTheme.typography.titleMedium,color=c.onSurface)
+                    Text("1. En reposo, coloca el rostro frente a la cámara con buena iluminación.",style=MaterialTheme.typography.bodyMedium)
+                    Text("2. Inicia la captura y pulsa Medir en Ojos abiertos. Mantén la mirada al frente hasta completar las muestras.",style=MaterialTheme.typography.bodyMedium)
+                    Text("3. Pulsa Medir en Ojos cerrados y completa la referencia. Después abre los ojos y revisa el umbral EAR.",style=MaterialTheme.typography.bodyMedium)
+                    Text("No conduzcas durante la calibración: la detección de cierres se interrumpe.",style=MaterialTheme.typography.bodyMedium,color=c.error)
+                }
+            }
             if(!vm.monitoreando) Text("Inicia el monitoreo para tomar las referencias.",fontFamily=monitorBody,fontSize=12.sp,color=c.onSurfaceVariant)
             listOf("abiertos","cerrados").forEachIndexed { i, paso ->
                 Row(Modifier.fillMaxWidth().background(c.primary.copy(alpha=.06f),RoundedCornerShape(12.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(32.dp).background(c.primary.copy(alpha=.13f),CircleShape),contentAlignment=Alignment.Center) { Text(if(estado.calibrado && tipo==null) "✓" else "${i+1}",fontFamily=monitorHead,color=c.primary) }
                     Column(Modifier.weight(1f)) { Text("Ojos $paso",fontFamily=monitorBody,fontWeight=FontWeight.Bold,color=c.onSurface); Text(if(tipo==paso) "Tomando muestras…" else if(estado.calibrado && tipo==null) "Referencia calibrada" else "Referencia de calibración",fontFamily=monitorBody,fontSize=11.sp,color=c.onSurfaceVariant) }
-                    TextButton(enabled=habilitado,onClick={ if(i==0) vm.iniciarCalibracionAbiertos() else vm.iniciarCalibracionCerrados() }) { Text("Medir",fontFamily=monitorBody) }
+                    TextButton(modifier=Modifier.heightIn(min=48.dp),enabled=habilitado,onClick={ if(i==0) vm.iniciarCalibracionAbiertos() else vm.iniciarCalibracionCerrados() }) { Text("Medir",fontFamily=monitorBody) }
                 }
             }
             if(tipo!=null) {
