@@ -2,6 +2,9 @@ package mx.edu.uptex.narcomonitor.ui
 
 import mx.edu.uptex.narcomonitor.ui.theme.*
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +41,10 @@ import mx.edu.uptex.narcomonitor.viewmodel.NarcoMonitorViewModel
 
 @Composable
 fun NarcoMonitorScreen(
-    viewModel: NarcoMonitorViewModel
+    viewModel: NarcoMonitorViewModel,
+    nombre: String,
+    sincronizacion: EstadoSync,
+    onSalir: () -> Unit
 ) {
 
     val context = LocalContext.current
@@ -54,11 +60,13 @@ fun NarcoMonitorScreen(
 
     var tab by rememberSaveable { mutableStateOf(0) }
     var abrirMonitor by rememberSaveable { mutableStateOf(false) }
+    var abrirCalibracion by remember { mutableStateOf(false) }
     BackHandler(enabled = (tab != 0 || abrirMonitor)) { tab = 0; abrirMonitor = false }
     val monitoreando = viewModel.monitoreando
 
     var interrupcion by rememberSaveable { mutableStateOf<String?>(null) }
     var ultimoResultado by remember { mutableStateOf(0L) }
+    val muestrasEAR = remember(monitoreando, viewModel) { mutableStateListOf<MuestraEAR>() }
     LaunchedEffect(monitoreando, permisoConcedido) {
         if (!monitoreando) return@LaunchedEffect
         interrupcion = null
@@ -121,48 +129,58 @@ fun NarcoMonitorScreen(
             }
         }
 
-    Column(Modifier.fillMaxSize()) {
-        if (!monitoreando) interrupcion?.let { AlertBanner(it, true) }
-        if (monitoreando && permisoConcedido) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                val mensaje = when {
-                    estadoSomnolencia.alertaActiva -> "ALERTA: CIERRE OCULAR PROLONGADO"
-                    ultimoResultado == 0L -> "Iniciando cámara; aún sin lecturas"
-                    !estadoOcular.medicionValida -> "Sin medición ocular válida"
-                    else -> "Captura ocular en curso"
-                }
-                AlertBanner(mensaje, estadoSomnolencia.alertaActiva)
-                Box(Modifier.fillMaxWidth().height(120.dp)) {
-                    CameraPreview(onEstadoOcular = { estado ->
+    var inicioSesion by remember { mutableStateOf(0L) }
+    var segundos by remember { mutableStateOf(0L) }
+    LaunchedEffect(monitoreando) {
+        if (monitoreando) {
+            inicioSesion = SystemClock.elapsedRealtime()
+            while (viewModel.monitoreando) {
+                segundos = (SystemClock.elapsedRealtime() - inicioSesion) / 1000L
+                delay(250)
+            }
+        } else { segundos = 0L }
+    }
+    val scrollMonitor = rememberScrollState()
+    // Keep capture and alarms outside the animated destination content.
+    val animarDestino = !monitoreando && tab != 2 && tab != 3
+    val entrada = remember(tab, animarDestino) { Animatable(if (animarDestino) 0.88f else 1f) }
+    LaunchedEffect(entrada) { entrada.animateTo(1f, tween(durationMillis = 180)) }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+        Column(Modifier.weight(1f).fillMaxWidth().then(if (tab == 2) Modifier.verticalScroll(scrollMonitor) else Modifier)) {
+            if (!monitoreando) interrupcion?.let { AlertBanner(it, true) }
+            if (tab == 2) MonitorHeader({ tab = 0 }, sincronizacion, { tab = 3 }, { tab = 4 })
+            if (tab == 2 || (monitoreando && permisoConcedido)) {
+                MonitorCapture(viewModel, permisoConcedido, ultimoResultado != 0L, tab == 2, muestrasEAR,
+                    onEstado = { estado ->
                         if (viewModel.monitoreando) {
                             ultimoResultado = SystemClock.elapsedRealtime()
+                            val valor = estado.earPromedio.takeIf { estado.medicionValida && estado.rostroDetectado && it.isFinite() && it >= 0f }
+                            val anterior = muestrasEAR.lastOrNull()
+                            if (anterior == null || ultimoResultado - anterior.tiempo >= 200L || (anterior.valor == null) != (valor == null)) {
+                                muestrasEAR.add(MuestraEAR(ultimoResultado, valor))
+                                while (muestrasEAR.isNotEmpty() && (ultimoResultado - muestrasEAR.first().tiempo > 12000L || muestrasEAR.size > 240)) muestrasEAR.removeAt(0)
+                            }
                             viewModel.procesarEstadoOcular(estado)
                         }
                     }, onError = {
                         interrupcion = "Monitoreo interrumpido: no se pudo iniciar la cámara."
                         viewModel.detenerMonitoreo()
-                    })
+                    }, onOpen = { tab = 2 })
+            }
+            if (tab == 2) {
+                MonitoreoScreen(viewModel, permisoConcedido, segundos, { solicitarPermiso.launch(Manifest.permission.CAMERA) }, { tab = 1 }, abrirCalibracion, { abrirCalibracion = false })
+            } else Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                alpha = if (animarDestino) entrada.value else 1f
+            }) {
+                when (tab) {
+                    1 -> ActividadScreen(viewModel, sincronizacion, { tab = 0 }, { tab = 3 }, { tab = 4 }) { tab = 2 }
+                    3 -> AlertasScreen(viewModel, sincronizacion, { tab = 0 }, { tab = 4 }, vibradorDisponible)
+                    4 -> ConfiguracionScreen(viewModel, vibradorDisponible, nombre, sincronizacion,
+                        onBack = { tab = 0 }, onAlerts = { tab = 3 }, onMonitor = { abrirCalibracion = true; tab = 2 }, onSalir = onSalir)
+                    else -> InicioScreen(viewModel, nombre, { tab = 2 }, { tab = 1 }, { tab = 3 }, { tab = 4 }, sincronizacion)
                 }
-                Button(onClick = { viewModel.detenerMonitoreo() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Detener monitoreo")
-                }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (tab) {
-                1 -> SensoresScreen()
-                2 -> AlertasScreen(viewModel)
-                3 -> ActividadScreen(viewModel) { tab = 0; abrirMonitor = false }
-                4 -> ConfiguracionScreen(viewModel, vibradorDisponible)
-                else -> if (abrirMonitor || monitoreando) MonitoreoScreen(viewModel, permisoConcedido) { solicitarPermiso.launch(Manifest.permission.CAMERA) }
-                    else InicioScreen({ abrirMonitor = true }, { tab = 3 })
-            }
-        }
-        androidx.compose.material3.NavigationBar {
-            listOf("Inicio", "Sensores", "Alertas", "Historial", "Ajustes").forEachIndexed { i, label ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i; if (!monitoreando) abrirMonitor = false }, enabled = true,
-                    icon = { Text(listOf("⌂", "◉", "!", "≡", "⚙")[i]) }, label = { Text(label, fontSize = 10.sp) })
-            }
-        }
+        InicioNavigation(tab) { tab = it; abrirMonitor = false }
     }
 }

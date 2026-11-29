@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.NarcoMonitor" parent="Theme.NarcoMonitor.Base">
+        <item name="android:windowSplashScreenBackground">@color/narcoalert_startup_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/narcoalert_mark</item>
+        <item name="android:windowBackground">@color/narcoalert_startup_background</item>
+    </style>
+</resources>

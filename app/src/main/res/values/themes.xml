@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NarcoMonitor" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F5F7FA</item>
+    <style name="Theme.NarcoMonitor.Base" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/narcoalert_startup</item>
         <item name="android:statusBarColor">#F5F7FA</item>
         <item name="android:navigationBarColor">#F5F7FA</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <style name="Theme.NarcoMonitor" parent="Theme.NarcoMonitor.Base" />
 </resources>

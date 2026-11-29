@@ -3,6 +3,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import android.app.Activity
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 
@@ -34,16 +37,26 @@ private val Light = lightColorScheme(
     onBackground = Color(0xFF172B3A)
 )
 private val Dark = darkColorScheme(
+    secondary = Color(0xFFB4C8D7),
+    onSecondary = Color(0xFF102B39),
+    secondaryContainer = Color(0xFF1B3949),
+    onSecondaryContainer = Color(0xFFE0EDF5),
+    tertiary = Color(0xFFC4B5FD),
+    onTertiary = Color(0xFF302052),
+    tertiaryContainer = Color(0xFF392D56),
+    onTertiaryContainer = Color(0xFFE9DDFF),
+    outlineVariant = Color(0xFF496575),
+    surfaceTint = Color(0xFF5EEAD4),
     primary = Color(0xFF5EEAD4),
-    onPrimary = Color(0xFF101827),
+    onPrimary = Color(0xFF081C29),
     primaryContainer = Color(0xFF134E4A),
     onPrimaryContainer = Color(0xFFCCFBF1),
-    background = Color(0xFF101827),
-    surface = Color(0xFF1E293B),
+    background = Color(0xFF081C29),
+    surface = Color(0xFF102B39),
     onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF26364A),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF94A3B8),
+    surfaceVariant = Color(0xFF1B3949),
+    onSurfaceVariant = Color(0xFFB4C8D7),
+    outline = Color(0xFFB4C8D7),
     error = Color(0xFFFCA5A5),
     onError = Color(0xFF450A0A),
     errorContainer = Color(0xFF7F1D1D),
@@ -52,6 +65,17 @@ private val Dark = darkColorScheme(
 )
 @Composable
 fun NarcoMonitorTheme(darkTheme: Boolean = false, dynamicColor: Boolean = false, content: @Composable () -> Unit) {
+    val activity = LocalContext.current as? Activity
+    SideEffect {
+        activity?.window?.let { window ->
+            val barColor = (if (darkTheme) Dark.background else Light.background).toArgb()
+            window.statusBarColor = barColor
+            window.navigationBarColor = barColor
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
     MaterialTheme(colorScheme = if (darkTheme) Dark else Light, typography = Typography,
         shapes = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)), content = content)
 }

@@ -295,96 +295,6 @@ private fun PantallaSesionAutenticada(
             .safeDrawingPadding()
     ) {
 
-        Surface(
-
-            modifier = Modifier.fillMaxWidth(),
-
-            color = PanelNarco
-        ) {
-
-            Row(
-
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = 16.dp,
-                        vertical = 8.dp
-                    ),
-
-                horizontalArrangement =
-                    Arrangement.SpaceBetween,
-
-                verticalAlignment =
-                    Alignment.CenterVertically
-            ) {
-
-                Column(
-
-                    modifier = Modifier.weight(1f)
-                ) {
-
-                    Text(
-
-                        text = "NarcoAlert IoT",
-
-                        color = TextoNarco,
-
-                        fontWeight = FontWeight.Bold,
-
-                        style = MaterialTheme
-                            .typography.titleMedium
-                    )
-
-                    Text(
-
-                        text = "Bienvenido, $nombre",
-
-                        color = TextoNarco,
-
-                        style = MaterialTheme
-                            .typography.bodySmall
-                    )
-                }
-
-                TextButton(
-
-                    onClick = {
-
-                        confirmarSalida = true
-                    },
-
-                    enabled = !cierreRequerido && !cargando &&
-                            !cerrandoSesion &&
-                            !monitoreoFinalizado,
-
-                    colors =
-                        ButtonDefaults.textButtonColors(
-
-                            contentColor = TextoNarco
-                        )
-                ) {
-
-                    Text("Salir")
-                }
-            }
-        }
-
-        if (!cargando && !cerrandoSesion && !monitoreoFinalizado &&
-            !cierreRequerido && estadoMonitor.error == null
-        ) {
-            val context = LocalContext.current.applicationContext
-            val trabajosFlow = remember(context, usuarioId) {
-                EventoSyncScheduler.observarTrabajosSincronizacion(
-                    context, usuarioId
-                )
-            }
-            val trabajos by trabajosFlow.collectAsState(initial = null)
-            val pendientes by monitorViewModel.cantidadEventosPendientes
-                .collectAsState(initial = null)
-
-            IndicadorSincronizacion(modoOffline, pendientes, trabajos)
-        }
-
         errorAutenticacion?.let { error ->
 
             Text(
@@ -482,9 +392,23 @@ private fun PantallaSesionAutenticada(
 
                 else -> {
 
+            val context = LocalContext.current.applicationContext
+            val trabajosFlow = remember(context, usuarioId) {
+                EventoSyncScheduler.observarTrabajosSincronizacion(
+                    context, usuarioId
+                )
+            }
+            val trabajos by trabajosFlow.collectAsState(initial = null)
+            val pendientes by monitorViewModel.cantidadEventosPendientes
+                .collectAsState(initial = null)
+
+
                     NarcoMonitorScreen(
 
-                        viewModel = monitorViewModel
+                        viewModel = monitorViewModel,
+                        nombre = nombre,
+                        sincronizacion = mx.edu.uptex.narcomonitor.ui.EstadoSync(modoOffline, pendientes, trabajos),
+                        onSalir = { confirmarSalida = true }
                     )
                 }
             }
@@ -552,60 +476,5 @@ private fun PantallaSesionAutenticada(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun IndicadorSincronizacion(
-    modoOffline: Boolean,
-    pendientes: Int?,
-    trabajos: List<WorkInfo>?
-) {
-    val activos = trabajos.orEmpty().filter {
-        it.state == WorkInfo.State.RUNNING
-    }
-    val ejecutando = activos.any {
-        it.progress.getString(EventoSyncWorker.KEY_ESTADO) != null
-    }
-    val enviados = activos.maxOfOrNull {
-        it.progress.getInt(EventoSyncWorker.KEY_SINCRONIZADOS, 0)
-    } ?: 0
-    val cantidad = when (pendientes) {
-        null -> "Consultando eventos pendientes..."
-        0 -> "Sin eventos pendientes"
-        1 -> "1 evento pendiente"
-        else -> "$pendientes eventos pendientes"
-    }
-    val detalle = when {
-        modoOffline -> cantidad
-        pendientes == null -> cantidad
-        pendientes == 0 -> cantidad
-        ejecutando -> "Sincronizando: $cantidad" +
-                if (enviados > 0) " ($enviados enviados en este intento)" else ""
-        activos.isNotEmpty() -> "$cantidad · preparando sincronización"
-        trabajos == null -> "$cantidad · consultando sincronización"
-        else -> cantidad
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = if (modoOffline) "Modo sin conexión"
-                else "Servidor disponible (última verificación)",
-                color = if (modoOffline) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                text = detalle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
     }
 }

@@ -60,13 +60,19 @@ internal fun IotPanel(kind: String) {
   }
  }
  LaunchedEffect(kind) { run() }
- Text(status, style = MaterialTheme.typography.bodySmall)
- Button(onClick = { run() }, enabled = !busy) { Text("Actualizar") }
  if(kind == "preferencias") {
-  Text("Tema de la cuenta: ${remoteTheme ?: "No verificado"}")
-  Button(onClick = { run("apply") }, enabled = !busy) { Text("Aplicar tema de la cuenta") }
-  Button(onClick = { run("save") }, enabled = !busy) { Text("Guardar tema local en cuenta") }
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   Box(Modifier.weight(1f)) { ProfileThemeSummary("Este dispositivo",if(dark) "OSCURO" else "CLARO") }
+   Box(Modifier.weight(1f)) { ProfileThemeSummary("Tu cuenta",remoteTheme) }
+  }
+  Button(onClick={run("save")},enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) { Text("Guardar tema en mi cuenta") }
+  OutlinedButton(onClick={run("apply")},enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) { Text("Aplicar tema de mi cuenta") }
+  TextButton(onClick={run()},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Actualizar preferencias") }
+  if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+  ProfileNotice(status)
  } else {
+  Text(status, style = MaterialTheme.typography.bodySmall)
+  Button(onClick = { run() }, enabled = !busy) { Text("Actualizar") }
   if(kind == "dispositivos") {
    Text("Registro lógico; conexión física no verificada.")
    OutlinedTextField(name,{name=it},label={Text("Nombre")},singleLine=true)
