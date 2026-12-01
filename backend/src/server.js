@@ -5,6 +5,7 @@ import { installAuth } from './auth.js';
 import { installEventos } from './eventos.js';
 import { installEstadisticas } from './estadisticas.js';
 import { installIoT } from './iot.js';
+import { installTelemetria } from './telemetria.js';
 import { pool } from './db.js';
 const app = express();
 app.disable('x-powered-by');
@@ -44,6 +45,7 @@ installAuth(app);
 installEventos(app);
 installEstadisticas(app);
 installIoT(app);
+installTelemetria(app);
 app.use((_, res) => res.status(404).json({ error: 'RUTA_NO_ENCONTRADA' }));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);

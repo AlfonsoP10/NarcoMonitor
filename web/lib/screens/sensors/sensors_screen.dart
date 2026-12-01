@@ -6,6 +6,7 @@ import '../../models/estadisticas.dart';
 import '../../services/estadisticas_service.dart';
 
 import '../../widgets/iot_panel.dart';
+import '../../widgets/physical_iot_panel.dart';
 class SensorsScreen extends StatefulWidget {
  const SensorsScreen({super.key,required this.token,required this.onUnauthorized,required this.live,required this.liveStatus});
  final Map<String,dynamic>? live; final String liveStatus;
@@ -73,6 +74,7 @@ class _SensorsScreenState extends State<SensorsScreen>{
  const SizedBox(height:20),if(busy)const LinearProgressIndicator(),if(failed)Text('No fue posible consultar los registros.',style:TextStyle(color:c.error)),
  LayoutBuilder(builder:(context,w){final n=w.maxWidth>=720?3:1;return Wrap(spacing:16,runSpacing:16,children:[for(final m in [('Estado ocular',live?['ear']==null?'No verificado':live?['cerrados']==true?'Cierre detectado':'Sin cierre',Icons.visibility_outlined),('EAR actual',metric('ear'),Icons.monitor_heart_outlined),('Captura Android',live?['captura']==true?'Reportada':'No verificada',Icons.videocam_outlined)])SizedBox(width:(w.maxWidth-16*(n-1))/n,child:panel(m.$1,m.$3,Text(m.$2,style:t.textTheme.headlineSmall))) ]);}),
  const SizedBox(height:20),livePanel(),const SizedBox(height:20),if(b.maxWidth>=900)Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(flex:3,child:chart),const SizedBox(width:16),Expanded(flex:2,child:monitor)])else ...[monitor,const SizedBox(height:16),chart],
+ const SizedBox(height:20),PhysicalIotPanel(key:ValueKey(widget.token),token:widget.token,onUnauthorized:widget.onUnauthorized),
  const SizedBox(height:20),Card(child:ExpansionTile(maintainState:true,leading:Icon(Icons.memory,color:c.primary),title:const Text('Dispositivos y sensores IoT'),subtitle:const Text('Registro lógico y lecturas almacenadas'),childrenPadding:const EdgeInsets.all(20),children:[IotPanel(key:ValueKey(widget.token),kind:'dispositivos',token:widget.token,onUnauthorized:widget.onUnauthorized),const SizedBox(height:12),const Text('Las lecturas almacenadas no prueban conexión actual ni batería. La ausencia de lecturas no confirma desconexión.')])),
  const SizedBox(height:16),const Text('La web no controla la cámara Android. No es un sistema de diagnóstico médico.'),
  ]));
