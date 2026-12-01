@@ -18,7 +18,7 @@ app.use('/api', (_, res, next) => {
 });
 app.use((req, res, next) => {
   const origin = req.get('Origin');
-  const allowed = ['http://localhost:8080', 'http://127.0.0.1:8080'];
+  const allowed = ['http://localhost:8080', 'http://127.0.0.1:8080', ...(process.env.WEB_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean)];
   res.vary('Origin');
   if (allowed.includes(origin)) {
     res.set('Access-Control-Allow-Origin', origin);
