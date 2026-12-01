@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/iot_panel.dart';
+import '../../widgets/physical_iot_panel.dart';
 import '../home/home_screen.dart';
 import '../sensors/sensors_screen.dart';
 import '../alerts/alerts_screen.dart';
@@ -68,11 +69,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'Sensores',
       'Alertas',
       'Configuración',
+      'Sensores IoT',
     ];
     final selected = pages.contains(page) || page == 'Estadísticas' || page == 'Episodios' || (admin && page == 'Gestión de usuarios') ? page : 'Inicio';
     final navIndex = (selected == 'Estadísticas' || selected == 'Episodios') ? 1 : selected == 'Gestión de usuarios' ? 4 : pages.indexOf(selected);
     IconData iconFor(String item) => switch (item) {
       'Inicio' => Icons.home_outlined,
+      'Sensores IoT' => Icons.sensors,
       'Sensores' => Icons.visibility_outlined,
       'Alertas' => Icons.notifications_outlined,
       'Configuración' => Icons.person_outline,
@@ -101,6 +104,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     } else if (selected == 'Inicio') {
       content = HomeScreen(key: ValueKey(widget.token), user: widget.user, token: widget.token, onUnauthorized: widget.onLogout, live: live, liveStatus: liveStatus, onNavigate: (i) => setState(() => page = i == 1 ? 'Estadísticas' : pages[i]));
+    } else if (selected == 'Sensores IoT') {
+      content = ListView(padding: const EdgeInsets.all(20), children: [PhysicalIotPanel(key: ValueKey(widget.token), token: widget.token, onUnauthorized: widget.onLogout)]);
     } else if (selected == 'Sensores') {
       content = SensorsScreen(key:ValueKey(widget.token),live:live,liveStatus:liveStatus,token:widget.token,onUnauthorized:widget.onLogout);
     } else if (selected == 'Alertas') {
@@ -111,11 +116,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 600;
       final extended = constraints.maxWidth >= 1024;
-      final labels = ['Inicio', 'Actividad', 'Monitoreo', 'Alertas', 'Perfil'];
+      final labels = ['Inicio', 'Actividad', 'Monitoreo', 'Alertas', 'Perfil', 'Sensores IoT'];
       void navigate(int i) => setState(() => page = i == 1 ? 'Estadísticas' : pages[i]);
       final header = AppBar(
           toolbarHeight: 76,
-          title: Text(wide ? labels[navIndex] : 'NarcoAlert', maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Row(mainAxisSize:MainAxisSize.min,children:[Flexible(child:Text(wide ? labels[navIndex] : 'NarcoAlert',maxLines:1,overflow:TextOverflow.ellipsis)),if(labels[navIndex]=='Sensores IoT') ...[const SizedBox(width:8),const IotBetaLabel()]]),
           actions: [
             if (extended) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [Icon(live?['alarma']==true?Icons.warning_amber_rounded:live?['captura']==true?Icons.visibility_outlined:Icons.cloud_off_outlined, size: 20, color: live?['alarma']==true?Theme.of(context).colorScheme.error:Theme.of(context).colorScheme.primary), const SizedBox(width: 8), Text(live==null?liveStatus:live?['alarma']==true?'Alarma local activa':live?['captura']==true?'Captura Android reportada':'Captura no confirmada')])),
             IconButton(tooltip: 'Alertas', onPressed: () => navigate(3), icon: const Icon(Icons.notifications_outlined)),
@@ -128,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         appBar: wide ? null : header,
         bottomNavigationBar: wide ? null : NavigationBar(
           selectedIndex: navIndex, onDestinationSelected: navigate,
-          destinations: [for (var i = 0; i < pages.length; i++) NavigationDestination(icon: Icon(iconFor(pages[i])), label: labels[i])],
+          destinations: [for (var i = 0; i < pages.length; i++) NavigationDestination(icon: Icon(iconFor(pages[i])), label: labels[i] == 'Sensores IoT' ? 'IoT BETA' : labels[i])],
         ),
         body: Row(children: [
           if (wide) SizedBox(width: extended ? 276 : 88, child: Material(
@@ -150,7 +155,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 19),
                     child: Row(mainAxisAlignment: extended ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
                       Icon(iconFor(pages[i]), size: 26, color: navIndex == i ? const Color(0xFF5EEAD4) : Colors.white),
-                      if (extended) ...[const SizedBox(width: 12), Expanded(child: Text(labels[i], style: TextStyle(color: navIndex == i ? const Color(0xFF5EEAD4) : Colors.white, fontSize: 17, fontWeight: FontWeight.w700)))],
+                      if (extended) ...[const SizedBox(width: 12), Expanded(child: Text(labels[i], style: TextStyle(color: navIndex == i ? const Color(0xFF5EEAD4) : Colors.white, fontSize: 17, fontWeight: FontWeight.w700))),if(labels[i]=='Sensores IoT') ...[const SizedBox(width:4),const IotBetaLabel()]],
                     ]),
                   )),
                 ))),

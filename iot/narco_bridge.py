@@ -20,7 +20,7 @@ def main():
         device=devices[int(input('Numero de dispositivo: '))]['id']
     else:
         r=s.post(base+'/api/dispositivos/vincular',json={'nombre':'NARCOALERT IoT','tipo':'ESP32'},timeout=10,allow_redirects=False);r.raise_for_status();device=r.json()['dispositivo']['id']
-    lock=threading.Lock(); state={}; stop=threading.Event()
+    lock=threading.Lock(); state={}; events=[]; stop=threading.Event()
     with serial.Serial(port,115200,timeout=.2) as ser:
         def reader():
             buf=b''
@@ -34,11 +34,22 @@ def main():
                                 values=list(map(float,p[2:6])); counts=list(map(int,p[6:11]));
                                 if not all(map(math.isfinite,values)): continue
                                 state['mpu']=(now,dict(zip(('roll','pitch','abajo','arriba','izq','der','errores'),values[:2]+counts)))
+                            elif p[0]=='ALERTA' and len(p)==5:
+                                level,duration,valid=map(int,p[2:5])
+                                if level in (0,1,2) and 0<=duration<=4294967295 and valid in (0,1):
+                                    state['alert']=(now,level,duration,valid)
                             elif p[0]=='HZ_MPU' and len(p)==2: state['hz']=(now,float(p[1]))
                             elif p[0]=='BPM' and len(p)==6: state['cardio']=(now,int(p[2]),int(p[3]))
+                            elif p[0]=='EVENTO' and len(p)==7:
+                                events.append(dict(direccion=p[1],inicio_ms=int(p[2]),duracion_ms=int(p[3]),pico=float(p[4]),velocidad=float(p[5]),estado=p[6],clase=None))
+                                del events[:-20]
+                            elif p[0]=='CLASE' and len(p)==3:
+                                for event in reversed(events):
+                                    if event['inicio_ms']==int(p[1]) and event['direccion']=='ABAJO':
+                                        event['clase']=p[2]; break
                             elif 'SIN DATO VALIDO' in p[0]: state.pop('mpu',None)
                     except ValueError: pass
-                    if p[0] not in ('MPU','HZ_MPU'): print('[ESP32]',raw.decode('ascii','replace').strip(),flush=True)
+                    if p[0] not in ('MPU','HZ_MPU','ALERTA'): print('[ESP32]',raw.decode('ascii','replace').strip(),flush=True)
                 if len(buf)>8192: buf=b''
         t=threading.Thread(target=reader,daemon=True);t.start()
         def commands():
@@ -51,17 +62,20 @@ def main():
         try:
             while t.is_alive():
                 now=time.monotonic()
-                with lock: snap=state.copy()
+                with lock: snap=state.copy(); history=[e.copy() for e in events]
                 m=snap.get('mpu'); h=snap.get('hz'); c=snap.get('cardio')
-                if m and now-m[0]<2:
-                    b={'dispositivo_id':device,**m[1],'hz':h[1] if h and now-h[0]<10 else None,'bpm':None,'spo2':None,'cardio_edad_ms':None}
+                if m and now-m[0]<1:
+                    b={'dispositivo_id':device,**m[1],'hz':h[1] if h and now-h[0]<10 else None,'bpm':None,'spo2':None,'cardio_edad_ms':None,'eventos':history}
+                    a=snap.get('alert')
+                    if a and now-a[0]<1:
+                        b.update(alerta_nivel=a[1] if a[3] else 0, alerta_duracion_ms=a[2] if a[3] else 0, mpu_valido=bool(a[3]))
                     if c and now-c[0]<360: b.update(bpm=c[1],spo2=c[2],cardio_edad_ms=int((now-c[0])*1000))
                     try:
                         r=s.post(base+'/api/iot/vivo',json=b,timeout=5,allow_redirects=False)
                         if r.status_code==401: login()
                         else: print('HTTP',r.status_code,'Roll',b['roll'],'Pitch',b['pitch'],'BPM',b['bpm'])
                     except requests.RequestException as e: print('Error de red:',type(e).__name__)
-                time.sleep(1)
+                time.sleep(.5)
         except KeyboardInterrupt: pass
         finally: stop.set();t.join(1)
     try: s.post(base+'/api/auth/logout',timeout=5,allow_redirects=False)
