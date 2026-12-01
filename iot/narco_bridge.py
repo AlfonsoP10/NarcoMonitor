@@ -30,7 +30,9 @@ def main():
                     raw,buf=buf.split(b'\n',1); p=raw.decode('ascii','replace').strip().split(','); now=time.monotonic()
                     try:
                         with lock:
-                            if p[0]=='MPU' and len(p)==11:
+                            if p[0].startswith('NARCOALERT V'):
+                                state.clear(); events.clear()
+                            elif p[0]=='MPU' and len(p)==11:
                                 values=list(map(float,p[2:6])); counts=list(map(int,p[6:11]));
                                 if not all(map(math.isfinite,values)): continue
                                 state['mpu']=(now,dict(zip(('roll','pitch','abajo','arriba','izq','der','errores'),values[:2]+counts)))
@@ -38,6 +40,7 @@ def main():
                                 level,duration,valid=map(int,p[2:5])
                                 if level in (0,1,2) and 0<=duration<=4294967295 and valid in (0,1):
                                     state['alert']=(now,level,duration,valid)
+                                    if not valid: state.pop('mpu',None)
                             elif p[0]=='HZ_MPU' and len(p)==2: state['hz']=(now,float(p[1]))
                             elif p[0]=='BPM' and len(p)==6: state['cardio']=(now,int(p[2]),int(p[3]))
                             elif p[0]=='EVENTO' and len(p)==7:
@@ -64,11 +67,12 @@ def main():
                 now=time.monotonic()
                 with lock: snap=state.copy(); history=[e.copy() for e in events]
                 m=snap.get('mpu'); h=snap.get('hz'); c=snap.get('cardio')
-                if m and now-m[0]<1:
-                    b={'dispositivo_id':device,**m[1],'hz':h[1] if h and now-h[0]<10 else None,'bpm':None,'spo2':None,'cardio_edad_ms':None,'eventos':history}
-                    a=snap.get('alert')
-                    if a and now-a[0]<1:
-                        b.update(alerta_nivel=a[1] if a[3] else 0, alerta_duracion_ms=a[2] if a[3] else 0, mpu_valido=bool(a[3]))
+                a=snap.get('alert')
+                valid=bool(m and now-m[0]<1 and a and now-a[0]<1 and a[3])
+                if valid or (a and now-a[0]<1):
+                    fields=m[1] if valid else dict.fromkeys(('roll','pitch','abajo','arriba','izq','der','errores'))
+                    b={'dispositivo_id':device,**fields,'hz':h[1] if valid and h and now-h[0]<10 else None,'bpm':None,'spo2':None,'cardio_edad_ms':None,'eventos':history}
+                    b.update(alerta_nivel=a[1] if valid else 0, alerta_duracion_ms=a[2] if valid else 0, mpu_valido=valid)
                     if c and now-c[0]<360: b.update(bpm=c[1],spo2=c[2],cardio_edad_ms=int((now-c[0])*1000))
                     try:
                         r=s.post(base+'/api/iot/vivo',json=b,timeout=5,allow_redirects=False)

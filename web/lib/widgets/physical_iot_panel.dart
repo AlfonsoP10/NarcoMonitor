@@ -106,9 +106,10 @@ class _PhysicalIotPanelState extends State<PhysicalIotPanel> {
           if (old is num && next is num && next > old) events.insert(0,'${TimeOfDay.now().format(context)} · ${item.$2} +${next-old}');
         }
         if (events.length > 20) events.removeRange(20,events.length);
-        if (v['roll'] is num && v['pitch'] is num) samples.add((now,(v['roll'] as num).toDouble(),(v['pitch'] as num).toDouble()));
+        if (v['mpu_valido'] != true) samples.clear();
+        if (v['mpu_valido'] == true && v['roll'] is num && v['pitch'] is num) samples.add((now,(v['roll'] as num).toDouble(),(v['pitch'] as num).toDouble()));
         samples.removeWhere((p)=>now-p.$1>60);
-        data = v; status = 'Telemetría recibida';
+        data = v; status = v['mpu_valido'] == true ? 'Telemetría recibida' : 'ESP32 conectado · MPU6050 no disponible';
       });
       final level = v['mpu_valido'] == true ? (v['alerta_nivel'] as int? ?? 0) : 0;
       syncAlarm(level);
@@ -152,6 +153,7 @@ class _PhysicalIotPanelState extends State<PhysicalIotPanel> {
         const SizedBox(height:8),Text('Umbrales experimentales: 1 s / 3 s. El sonido se detiene al recuperar la posición, silenciar o perder datos válidos.',style:t.textTheme.bodySmall),
       ]))),const SizedBox(height:20),
       Text('Reloj LH719(G)',style:t.textTheme.titleLarge),
+      Text(age is num ? (recent ? 'Medición disponible' : 'Medición antigua · conexión BLE no confirmada') : 'Sin medición disponible'),
       Wrap(spacing:12,runSpacing:12,children:[tile('Frecuencia cardíaca',metric('bpm','BPM'),Icons.favorite_border),tile('Saturación de oxígeno',metric('spo2','%'),Icons.water_drop_outlined)]),
       Text(age is num?'Última medición: ${age~/1000} s antes del envío${recent?'':' · lectura antigua'}':'Sin medición reciente del reloj'),
       const SizedBox(height:20),Text('Movimiento de cabeza · MPU6050',style:t.textTheme.titleLarge),
